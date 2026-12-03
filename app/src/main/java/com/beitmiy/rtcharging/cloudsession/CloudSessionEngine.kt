@@ -160,7 +160,7 @@ class CloudSessionEngine(
         scope.launch {
             val result = accountClient.getBoundDevices(auth)
             if (result.isSuccess) {
-                val devices = result.getOrNull()!!.filter { it.productCode == "A2345" }
+                val devices = result.getOrNull()!!.filter { it.productCode.equals("A2345", ignoreCase = true) }
                 _snapshot.value = _snapshot.value.copy(devices = devices)
                 if (devices.size == 1) {
                     connectToDevice(devices.first(), auth)
@@ -198,7 +198,7 @@ class CloudSessionEngine(
 
     private fun connectMqtt(device: BoundDevice, auth: AnkerAuthentication) {
         scope.launch {
-            val result = accountClient.getMqttCredentials(auth, device)
+            val result = accountClient.getMqttCredentials(auth)
             if (result.isSuccess) {
                 val creds = result.getOrNull()!!
                 val subscriber = AnkerMqttSubscriber(

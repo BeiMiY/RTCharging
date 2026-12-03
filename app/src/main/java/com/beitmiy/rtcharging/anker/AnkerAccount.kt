@@ -233,12 +233,13 @@ class AnkerAccountClient(private val context: Context) {
             regionCode = abCode.ifEmpty { country },
             chinaService = abCode == "CN",
             server = actualServer,
-        ))
+        ).also { userIdForGtoken = userID })
     }
 
     // ---- Cloud API (bound devices, MQTT credentials) ----
 
     suspend fun getBoundDevices(auth: AnkerAuthentication): Result<List<BoundDevice>> {
+        userIdForGtoken = auth.userID
         return try {
             val body = JSONObject()
             val response = cloudPost(auth.server, "power_service/v1/app/get_relate_and_bind_devices", body, auth.regionCode, auth.authToken)
@@ -251,6 +252,7 @@ class AnkerAccountClient(private val context: Context) {
                 val serial = d.optString("device_sn")
                 val productCode = d.optString("product_code")
                 if (serial.isEmpty() || productCode.isEmpty()) continue
+                if (!productCode.equals("A2345", ignoreCase = true)) continue
                 devices.add(BoundDevice(
                     deviceSerial = serial,
                 productCode = productCode,
@@ -266,12 +268,10 @@ class AnkerAccountClient(private val context: Context) {
         }
     }
 
-    suspend fun getMqttCredentials(auth: AnkerAuthentication, device: BoundDevice): Result<MqttCredentials> {
+    suspend fun getMqttCredentials(auth: AnkerAuthentication): Result<MqttCredentials> {
+        userIdForGtoken = auth.userID
         return try {
-            val body = JSONObject().apply {
-                put("device_sn", device.deviceSerial)
-                put("product_code", device.productCode)
-            }
+            val body = JSONObject()
             val response = cloudPost(auth.server, "app/devicemanage/get_user_mqtt_info", body, auth.regionCode, auth.authToken)
             val code = response.optInt("code", -1)
             if (code != 0) return Result.failure(IllegalArgumentException(response.optString("msg", "获取MQTT凭据失败")))
@@ -362,6 +362,11 @@ class AnkerAccountClient(private val context: Context) {
         }
         if (userIdForGtoken.isNotEmpty()) {
             connection.setRequestProperty("gtoken", md5Hex(userIdForGtoken))
+        }
+        // Add chinaHeaders for CN region (matching Go version)
+        if (country == "CN") {
+            connection.setRequestProperty("X-App-Key", "CN")
+            connection.setRequestProperty("Language", "zh-Hans")
         }
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val responseCode = connection.responseCode
