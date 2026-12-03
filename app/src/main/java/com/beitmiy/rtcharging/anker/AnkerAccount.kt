@@ -352,7 +352,8 @@ class AnkerAccountClient(private val context: Context) {
         connection.connectTimeout = 30_000
         connection.readTimeout = 30_000
         connection.setRequestProperty("content-type", "application/json")
-        connection.setRequestProperty("model-type", "DESKTOP")
+        // Go version: chinaHeaders overwrites model-type to PHONE for CN region
+        connection.setRequestProperty("model-type", if (country == "CN") "PHONE" else "DESKTOP")
         connection.setRequestProperty("app-name", "anker_power")
         connection.setRequestProperty("os-type", "android")
         connection.setRequestProperty("country", country)
@@ -361,10 +362,12 @@ class AnkerAccountClient(private val context: Context) {
             connection.setRequestProperty("x-auth-token", authToken)
         }
         connection.setRequestProperty("gtoken", md5Hex(userIdForGtoken))
-        // Add chinaHeaders for CN region (matching Go version)
+        // Add chinaHeaders for CN region (matching Go version's post method)
         if (country == "CN") {
+            connection.setRequestProperty("App-Version", "3.23.0")
             connection.setRequestProperty("X-App-Key", "CN")
             connection.setRequestProperty("Language", "zh-Hans")
+            connection.setRequestProperty("X-Auth-TS", (System.currentTimeMillis() / 1000).toString())
         }
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val responseCode = connection.responseCode
