@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RTCharging</string>
+    <string name="tab_dashboard">仪表盘</string>
+    <string name="tab_energy">能耗里程</string>
+    <string name="tab_devices">设备</string>
+    <string name="tab_settings">设置</string>
+    <string name="scan">扫描</string>
+    <string name="connect">连接</string>
+    <string name="disconnect">断开</string>
+    <string name="demo_mode">演示模式</string>
+    <string name="energy_session">本次</string>
+    <string name="energy_day">今天</string>
+    <string name="energy_week">本周</string>
+    <string name="energy_month">本月</string>
+    <string name="energy_all">全部</string>
+    <string name="export_csv">导出 CSV</string>
+    <string name="export_json">导出 JSON</string>
+    <string name="clear_all">清空全部</string>
+    <string name="end_session">结束本次</string>
+    <string name="rate_sheet_title">电费估算</string>
+    <string name="currency_code">货币代码</string>
+    <string name="price_per_kwh">每度电价格</string>
+</resources>
