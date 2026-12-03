@@ -66,7 +66,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
     ) {
         item {
             Text("RTCharging", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Anker Prime 160W 充电伴侣 — Android 版", style = MaterialTheme.typography.bodySmall)
+            Text("Anker Prime 充电伴侣", style = MaterialTheme.typography.bodySmall)
         }
 
         item {

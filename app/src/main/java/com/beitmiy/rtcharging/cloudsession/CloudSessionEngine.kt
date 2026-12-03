@@ -320,12 +320,10 @@ class CloudSessionEngine(
         energyService.breakObservation()
     }
 
-    /** Logout: delete credentials and reset cloud session. */
+    /** Logout: disconnect MQTT but keep credentials for re-login. */
     fun logout() {
         disconnect()
-        accountClient.deleteAuthentication()
-        currentAuth = null
-        _snapshot.value = CloudSnapshot()
+        _snapshot.value = _snapshot.value.copy(signedIn = true, phase = CloudPhase.IDLE, selectedDevice = null)
     }
 
     fun setPortOutput(port: Int, on: Boolean) {

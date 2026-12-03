@@ -74,13 +74,13 @@ fun AboutScreen(vm: RTChargingViewModel) {
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("RTCharging", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Anker Prime 充电伴侣 — Android 版", style = MaterialTheme.typography.bodySmall)
+                Text("Anker Prime 充电伴侣", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("当前版本: ", style = MaterialTheme.typography.bodyMedium)
-                    Text("0.2.7 (versionCode 9)", fontWeight = FontWeight.Bold)
+                    Text("0.2.8 (versionCode 10)", fontWeight = FontWeight.Bold)
                 }
                 Text("支持 A2687 (160W BLE) + A2345 (250W 云端)", style = MaterialTheme.typography.bodySmall)
             }
@@ -151,22 +151,6 @@ fun AboutScreen(vm: RTChargingViewModel) {
                 LinkRow("Release 下载页", "https://github.com/BeiMiY/RTCharging/releases") {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BeiMiY/RTCharging/releases")))
                 }
-                HorizontalDivider()
-                LinkRow("参考项目 Charker", "https://github.com/BeiMiY/Charker") {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BeiMiY/Charker")))
-                }
-            }
-        }
-
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Text("技术栈", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Text("Kotlin + Jetpack Compose (Material3)", style = MaterialTheme.typography.bodySmall)
-                Text("Gradle 8.10.2 / AGP 8.7.3 / Kotlin 2.0.21", style = MaterialTheme.typography.bodySmall)
-                Text("minSdk 26 / targetSdk 35 / compileSdk 35", style = MaterialTheme.typography.bodySmall)
-                Text("BLE (A2687) + MQTT 3.1.1 (A2345)", style = MaterialTheme.typography.bodySmall)
-                Text("能耗账本: 观测式 Wh 积分 + 五档报告 + CSV/JSON 导出", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -200,7 +184,7 @@ private suspend fun checkForUpdates(callback: (UpdateInfo) -> Unit) {
             val notes = json.optString("body", "")
             val htmlUrl = json.optString("html_url", "")
             // Compare tag (e.g. "v0.2.6") with current versionName ("0.2.6")
-            val currentVersion = "0.2.7"
+            val currentVersion = "0.2.8"
             val latestTagClean = tag.removePrefix("v")
             val isUpdateAvailable = latestTagClean.isNotEmpty() && latestTagClean != currentVersion
             callback(UpdateInfo(isUpdateAvailable, tag, notes, htmlUrl))
