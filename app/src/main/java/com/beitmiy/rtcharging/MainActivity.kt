@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ElectricalServices
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -72,6 +73,12 @@ fun RTChargingApp(vm: RTChargingViewModel) {
                     label = { Text("设置") },
                     selected = currentRoute == "settings",
                     onClick = { navController.navigate("settings") { popUpTo("dashboard") { inclusive = false } } },
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                    label = { Text("关于") },
+                    selected = currentRoute == "about",
+                    onClick = { navController.navigate("about") { popUpTo("dashboard") { inclusive = false } } },
                 )
             }
         },

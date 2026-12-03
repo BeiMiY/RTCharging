@@ -235,18 +235,6 @@ fun SettingsScreen(vm: RTChargingViewModel) {
             }
         }
 
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("关于", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Text("RTCharging 0.1.0", style = MaterialTheme.typography.bodyMedium)
-                    Text("Anker Prime 160W 充电伴侣 — Android 版", style = MaterialTheme.typography.bodySmall)
-                    Text("基于 Charker (fix/energy-realtime-power-v2) Windows 版移植", style = MaterialTheme.typography.bodySmall)
-                    Text("支持 A2687 (160W BLE) + A2345 (250W 云端)", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
     }
 }
 

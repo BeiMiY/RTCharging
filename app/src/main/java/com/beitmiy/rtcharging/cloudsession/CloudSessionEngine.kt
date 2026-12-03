@@ -143,10 +143,16 @@ class CloudSessionEngine(
 
     /** Try restoring from stored credentials. */
     fun tryRestore() {
-        val auth = accountClient.storedAuthentication() ?: return
-        if (!auth.valid()) return
+        val auth = accountClient.storedAuthentication() ?: run {
+            _snapshot.value = _snapshot.value.copy(signedIn = false, failure = null)
+            return
+        }
+        if (!auth.valid()) {
+            _snapshot.value = _snapshot.value.copy(signedIn = false, failure = "登录已过期，请重新登录")
+            return
+        }
         currentAuth = auth
-        _snapshot.value = _snapshot.value.copy(signedIn = true)
+        _snapshot.value = _snapshot.value.copy(signedIn = true, failure = null)
         loadDevices(auth)
     }
 
@@ -323,7 +329,9 @@ class CloudSessionEngine(
     /** Logout: disconnect MQTT but keep credentials for re-login. */
     fun logout() {
         disconnect()
-        _snapshot.value = _snapshot.value.copy(signedIn = true, phase = CloudPhase.IDLE, selectedDevice = null)
+        _snapshot.value = _snapshot.value.copy(
+            signedIn = true, phase = CloudPhase.IDLE, selectedDevice = null, failure = null
+        )
     }
 
     fun setPortOutput(port: Int, on: Boolean) {
