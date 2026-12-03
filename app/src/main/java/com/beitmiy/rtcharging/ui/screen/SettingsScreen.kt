@@ -73,13 +73,14 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                     }
                     Spacer(Modifier.height(8.dp))
                     if (cloud.signedIn) {
+                        val selected = cloud.selectedDevice
                         if (cloud.devices.isNotEmpty()) {
                             Text("已登录 (${cloud.devices.size} 台设备)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                             cloud.devices.forEach { d ->
                                 Text("  · ${d.displayName} (${d.productCode})", style = MaterialTheme.typography.bodySmall)
                             }
-                        } else if (cloud.selectedDevice != null) {
-                            Text("已登录: ${cloud.selectedDevice.displayName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        } else if (selected != null) {
+                            Text("已登录: ${selected.displayName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                         } else {
                             Text("已登录，正在加载设备…", style = MaterialTheme.typography.bodyMedium)
                         }
