@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,7 +52,7 @@ fun SettingsScreen(vm: RTChargingViewModel) {
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var usePhone by remember { mutableStateOf(true) }
-    var countdown by remember { mutableIntStateOf(0) }
+    var countdown by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
     LazyColumn(
@@ -115,7 +114,10 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                                     enabled = phone.length == 11 && countdown == 0,
                                 ) {
                                     Text(if (countdown > 0) "重新发送(${countdown}s)" else "发送验证码")
-                            }
+                                }
+                                if (countdown > 0) {
+                                    Text("$countdown 秒后可重新发送", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             Spacer(Modifier.height(8.dp))
                             Button(
                                 onClick = { vm.signInPhone(phone, code) },

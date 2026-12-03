@@ -386,11 +386,9 @@ class AnkerAccountClient(private val context: Context) {
 
     /** Extracts the 65-byte uncompressed P-256 point (0x04 || X || Y) as hex. */
     private fun rawPublicKeyHex(publicKey: java.security.PublicKey): String {
-        val factory = java.security.KeyFactory.getInstance("EC")
-        val spec = factory.getKeySpec(publicKey, java.security.spec.ECPublicKeySpec::class.java)
-        val q = spec.q
-        val x = leftPad32(q.x)
-        val y = leftPad32(q.y)
+        val ecKey = publicKey as java.security.interfaces.ECPublicKey
+        val x = leftPad32(ecKey.w.x)
+        val y = leftPad32(ecKey.w.y)
         return (byteArrayOf(0x04) + x + y).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
     }
 
