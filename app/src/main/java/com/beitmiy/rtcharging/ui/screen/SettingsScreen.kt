@@ -73,7 +73,20 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                     }
                     Spacer(Modifier.height(8.dp))
                     if (cloud.signedIn) {
-                        Text("已登录: ${cloud.selectedDevice?.displayName ?: "未知设备"}", style = MaterialTheme.typography.bodyMedium)
+                        if (cloud.devices.isNotEmpty()) {
+                            Text("已登录 (${cloud.devices.size} 台设备)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            cloud.devices.forEach { d ->
+                                Text("  · ${d.displayName} (${d.productCode})", style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else if (cloud.selectedDevice != null) {
+                            Text("已登录: ${cloud.selectedDevice.displayName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        } else {
+                            Text("已登录，正在加载设备…", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        cloud.failure?.let {
+                            Spacer(Modifier.height(4.dp))
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
                         Text("云端状态: ${cloudPhaseText(cloud.phase)}", style = MaterialTheme.typography.bodySmall)
                         if (cloud.phase == CloudPhase.MONITORING) {
                             Text("总功率: %.1f W".format(cloud.totalPower), fontWeight = FontWeight.Bold)

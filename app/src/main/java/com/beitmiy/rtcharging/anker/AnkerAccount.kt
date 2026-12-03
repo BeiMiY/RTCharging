@@ -360,9 +360,7 @@ class AnkerAccountClient(private val context: Context) {
         if (authToken != null) {
             connection.setRequestProperty("x-auth-token", authToken)
         }
-        if (userIdForGtoken.isNotEmpty()) {
-            connection.setRequestProperty("gtoken", md5Hex(userIdForGtoken))
-        }
+        connection.setRequestProperty("gtoken", md5Hex(userIdForGtoken))
         // Add chinaHeaders for CN region (matching Go version)
         if (country == "CN") {
             connection.setRequestProperty("X-App-Key", "CN")
