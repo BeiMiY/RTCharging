@@ -210,8 +210,14 @@ class AnkerAccountClient(private val context: Context) {
         if (userID.isEmpty()) return Result.failure(IllegalArgumentException("登录响应缺少用户ID"))
         val authToken = data.optString("auth_token")
         if (authToken.isEmpty()) return Result.failure(IllegalArgumentException("登录响应缺少认证令牌"))
-        val tokenExpiresAt = data.optLong("token_expires_at", 0)
-            .takeIf { it > 0 } ?: data.optString("token_expires_at").toLongOrNull() ?: (System.currentTimeMillis() + 86400000)
+        val rawExpiry = data.optLong("token_expires_at", 0)
+            .takeIf { it > 0 } ?: data.optString("token_expires_at").toLongOrNull() ?: 0
+        // Server returns seconds; convert to milliseconds if the value looks like seconds (< 1e12)
+        val tokenExpiresAt = when {
+            rawExpiry <= 0 -> System.currentTimeMillis() + 86400000
+            rawExpiry < 1_000_000_000_000L -> rawExpiry * 1000
+            else -> rawExpiry
+        }
         val nickname = data.optString("nick_name", "")
         val abCode = data.optString("ab_code", country)
         val domain = data.optString("domain", "")
