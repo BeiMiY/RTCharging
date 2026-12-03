@@ -136,7 +136,7 @@ class CloudSessionEngine(
         scope.launch {
             val result = accountClient.sendVerificationCode(phone)
             _snapshot.value = _snapshot.value.copy(
-                failure = if (result.isSuccess) null else "发送验证码失败"
+                failure = if (result.isSuccess) null else result.exceptionOrNull()?.message ?: "发送验证码失败"
             )
         }
     }
