@@ -3,6 +3,11 @@ package com.beitmiy.rtcharging.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.beitmiy.rtcharging.anker.AnkerAccountClient
+import com.beitmiy.rtcharging.anker.BoundDevice
+import com.beitmiy.rtcharging.cloudsession.CloudPhase
+import com.beitmiy.rtcharging.cloudsession.CloudSessionEngine
+import com.beitmiy.rtcharging.cloudsession.CloudSnapshot
 import com.beitmiy.rtcharging.energy.EnergyRange
 import com.beitmiy.rtcharging.energy.EnergyReport
 import com.beitmiy.rtcharging.energy.EnergyService
@@ -15,13 +20,8 @@ import com.beitmiy.rtcharging.session.SessionSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/**
- * The app-wide view model: holds the session manager, energy service and
- * preferences, and exposes their state as Compose-friendly flows.
- */
 class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
 
     private val energyService = EnergyService(
@@ -35,10 +35,16 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
         demo = false,
         pollSeconds = 6,
     )
+    private val cloudEngine = CloudSessionEngine(
+        context = app,
+        energyService = energyService,
+        accountClient = AnkerAccountClient(app),
+    )
     private val _prefs = MutableStateFlow(Preferences.load(app))
     val prefs: StateFlow<Preferences> = _prefs.asStateFlow()
 
     val session: StateFlow<SessionSnapshot> = sessionManager.snapshot
+    val cloudSession: StateFlow<CloudSnapshot> = cloudEngine.snapshot
 
     private val _energySummary = MutableStateFlow(EnergySummary(false, false, 0, "A2687", listOf("C1", "C2", "C3"), emptyMap()))
     val energySummary: StateFlow<EnergySummary> = _energySummary.asStateFlow()
@@ -53,13 +59,31 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
                 _report.value?.let { energyService.report(it.range).let { _report.value = it } }
             }
         }
+        viewModelScope.launch {
+            cloudEngine.snapshot.collect {
+                _energySummary.value = energyService.summary()
+                _report.value?.let { energyService.report(it.range).let { _report.value = it } }
+            }
+        }
+        // Try restore stored credentials
+        cloudEngine.tryRestore()
     }
 
+    // BLE session
     fun scan() = sessionManager.scan()
     fun connect(device: DeviceInfo) = sessionManager.connect(device)
     fun disconnect() = sessionManager.disconnect()
     fun reconnect() = sessionManager.reconnect()
 
+    // Cloud session
+    fun signInEmail(email: String, password: String, country: String = "CN") =
+        cloudEngine.signInEmail(email, password, country)
+    fun signInPhone(phone: String, code: String) = cloudEngine.signInPhone(phone, code)
+    fun connectCloudDevice(device: BoundDevice) = cloudEngine.connectToDevice(device)
+    fun disconnectCloud() = cloudEngine.disconnect()
+    fun cloudEndSession() = cloudEngine.endSession()
+
+    // Energy
     fun endEnergySession() {
         energyService.endSession()
         refreshReport()
@@ -87,6 +111,11 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setDemoMode(on: Boolean) {
         _prefs.value = _prefs.value.copy(demoMode = on)
+        Preferences.save(getApplication(), _prefs.value)
+    }
+
+    fun setConnectionMode(mode: String) {
+        _prefs.value = _prefs.value.copy(connectionMode = mode)
         Preferences.save(getApplication(), _prefs.value)
     }
 

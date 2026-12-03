@@ -13,14 +13,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.ElectricalServices
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -28,16 +28,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.beitmiy.rtcharging.cloudsession.CloudPhase
 import com.beitmiy.rtcharging.prefs.Preferences
 import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
 
 @Composable
 fun SettingsScreen(vm: RTChargingViewModel) {
     val prefs by vm.prefs.collectAsState()
+    val cloud by vm.cloudSession.collectAsState()
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var usePhone by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -45,6 +55,76 @@ fun SettingsScreen(vm: RTChargingViewModel) {
     ) {
         item {
             Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Cloud, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Anker 云端连接 (A2345 250W)", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (cloud.signedIn) {
+                        Text("已登录: ${cloud.selectedDevice?.displayName ?: "未知设备"}", style = MaterialTheme.typography.bodyMedium)
+                        Text("云端状态: ${cloudPhaseText(cloud.phase)}", style = MaterialTheme.typography.bodySmall)
+                        if (cloud.phase == CloudPhase.MONITORING) {
+                            Text("总功率: %.1f W".format(cloud.totalPower), fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { vm.disconnectCloud() }) { Text("断开云端连接") }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("手机验证码登录", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Switch(checked = usePhone, onCheckedChange = { usePhone = it })
+                        }
+                        if (usePhone) {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = phone, onValueChange = { phone = it },
+                                label = { Text("手机号") }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = code, onValueChange = { code = it },
+                                label = { Text("验证码") }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = { vm.signInPhone(phone, code) },
+                                enabled = phone.length == 11 && code.length == 6,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("验证码登录") }
+                        } else {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = email, onValueChange = { email = it },
+                                label = { Text("邮箱") }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = password, onValueChange = { password = it },
+                                label = { Text("密码") }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = { vm.signInEmail(email, password) },
+                                enabled = email.isNotEmpty() && password.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("邮箱登录") }
+                        }
+                        cloud.failure?.let {
+                            Spacer(Modifier.height(8.dp))
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
         }
 
         item {
@@ -136,8 +216,20 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                     Text("RTCharging 0.1.0", style = MaterialTheme.typography.bodyMedium)
                     Text("Anker Prime 160W 充电伴侣 — Android 版", style = MaterialTheme.typography.bodySmall)
                     Text("基于 Charker (fix/energy-realtime-power-v2) Windows 版移植", style = MaterialTheme.typography.bodySmall)
+                    Text("支持 A2687 (160W BLE) + A2345 (250W 云端)", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
     }
+}
+
+private fun cloudPhaseText(phase: CloudPhase): String = when (phase) {
+    CloudPhase.IDLE -> "空闲"
+    CloudPhase.SIGNING_IN -> "登录中…"
+    CloudPhase.LOADING_DEVICES -> "加载设备…"
+    CloudPhase.CONNECTING -> "连接中…"
+    CloudPhase.WAITING_FOR_TELEMETRY -> "等待遥测…"
+    CloudPhase.MONITORING -> "监控中"
+    CloudPhase.RECONNECTING -> "重连中…"
+    CloudPhase.FAILED -> "失败"
 }
