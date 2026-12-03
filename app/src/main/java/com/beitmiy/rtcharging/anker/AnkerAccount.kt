@@ -181,10 +181,10 @@ class AnkerAccountClient(private val context: Context) {
             val body = JSONObject().apply {
                 put("phone_number", phone)
             }
-            cloudPost(server, "/passport/phone_verification_code", body, "CN", authToken = null, chinaHeaders = true)
-            val code = JSONObject(body.toString()).optInt("code", -1)
+            val response = cloudPost(server, "/passport/phone_verification_code", body, "CN", authToken = null, chinaHeaders = true)
+            val code = response.optInt("code", -1)
             if (code != 0) {
-                Result.failure(IllegalArgumentException("发送验证码失败"))
+                Result.failure(IllegalArgumentException(response.optString("msg", "发送验证码失败")))
             } else {
                 Result.success(Unit)
             }
@@ -316,7 +316,7 @@ class AnkerAccountClient(private val context: Context) {
         if (authToken != null) {
             connection.setRequestProperty("x-auth-token", authToken)
         }
-        connection.setRequestProperty("gtoken", md5Hex(userIdForGtoken))
+        connection.setRequestProperty("gtoken", if (userIdForGtoken.isNotEmpty()) md5Hex(userIdForGtoken) else "")
         if (chinaHeaders && authToken != null) {
             connection.setRequestProperty("x-app-key", "CN")
             connection.setRequestProperty("language", "zh-Hans")

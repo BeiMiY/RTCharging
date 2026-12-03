@@ -1,5 +1,7 @@
 package com.beitmiy.rtcharging.ui.screen
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,14 +31,30 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.beitmiy.rtcharging.session.DeviceInfo
 import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
 
 @Composable
 fun DevicesScreen(vm: RTChargingViewModel) {
     val snapshot by vm.session.collectAsState()
+    val context = LocalContext.current
+    val blePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants -> if (grants.values.all { it }) vm.scan() }
+    fun requestBlePermissionsAndScan() {
+        val scanOk = ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val connectOk = ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (scanOk && connectOk) vm.scan() else {
+            blePermissionLauncher.launch(arrayOf(
+                android.Manifest.permission.BLUETOOTH_SCAN,
+                android.Manifest.permission.BLUETOOTH_CONNECT,
+            ))
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -53,7 +71,7 @@ fun DevicesScreen(vm: RTChargingViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("附近充电器 (${snapshot.nearby.size})", style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { vm.scan() }) {
+                IconButton(onClick = { requestBlePermissionsAndScan() }) {
                     Icon(Icons.Filled.Refresh, contentDescription = "扫描")
                 }
             }
