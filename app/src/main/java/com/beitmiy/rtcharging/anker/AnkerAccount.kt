@@ -171,6 +171,28 @@ class AnkerAccountClient(private val context: Context) {
         }
     }
 
+    /** Send verification code to phone (CN only). */
+    suspend fun sendVerificationCode(phone: String): Result<Unit> {
+        if (!AnkerRegion.isValidPhoneNumber(phone)) {
+            return Result.failure(IllegalArgumentException("手机号格式不正确"))
+        }
+        return try {
+            val server = AnkerRegion.CN_SERVER
+            val body = JSONObject().apply {
+                put("phone_number", phone)
+            }
+            cloudPost(server, "/passport/phone_verification_code", body, "CN", authToken = null, chinaHeaders = true)
+            val code = JSONObject(body.toString()).optInt("code", -1)
+            if (code != 0) {
+                Result.failure(IllegalArgumentException("发送验证码失败"))
+            } else {
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private fun parseLoginResponse(json: JSONObject, country: String, server: String): Result<AnkerAuthentication> {
         val code = json.optInt("code", -1)
         if (code != 0) {

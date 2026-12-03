@@ -79,6 +79,7 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
     fun signInEmail(email: String, password: String, country: String = "CN") =
         cloudEngine.signInEmail(email, password, country)
     fun signInPhone(phone: String, code: String) = cloudEngine.signInPhone(phone, code)
+    fun sendVerificationCode(phone: String) = cloudEngine.sendVerificationCode(phone)
     fun connectCloudDevice(device: BoundDevice) = cloudEngine.connectToDevice(device)
     fun disconnectCloud() = cloudEngine.disconnect()
     fun cloudEndSession() = cloudEngine.endSession()

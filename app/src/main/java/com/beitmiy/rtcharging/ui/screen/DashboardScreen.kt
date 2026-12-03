@@ -24,9 +24,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +45,20 @@ fun DashboardScreen(vm: RTChargingViewModel) {
     val snapshot by vm.session.collectAsState()
     val energy by vm.energySummary.collectAsState()
     val prefs by vm.prefs.collectAsState()
+    val context = LocalContext.current
+    val blePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants -> if (grants.values.all { it }) vm.scan() }
+    fun requestBlePermissionsAndScan() {
+        val scanOk = ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val connectOk = ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (scanOk && connectOk) vm.scan() else {
+            blePermissionLauncher.launch(arrayOf(
+                android.Manifest.permission.BLUETOOTH_SCAN,
+                android.Manifest.permission.BLUETOOTH_CONNECT,
+            ))
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -81,7 +99,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (phase == Phase.IDLE || phase == Phase.SCANNING) {
-                            OutlinedButton(onClick = { vm.scan() }) {
+                            OutlinedButton(onClick = { requestBlePermissionsAndScan() }) {
                                 Icon(Icons.Filled.Search, contentDescription = null)
                                 Spacer(Modifier.width(4.dp))
                                 Text("扫描充电器")

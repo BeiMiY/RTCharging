@@ -131,6 +131,16 @@ class CloudSessionEngine(
         }
     }
 
+    /** Send verification code to phone. */
+    fun sendVerificationCode(phone: String) {
+        scope.launch {
+            val result = accountClient.sendVerificationCode(phone)
+            _snapshot.value = _snapshot.value.copy(
+                failure = if (result.isSuccess) null else "发送验证码失败"
+            )
+        }
+    }
+
     /** Try restoring from stored credentials. */
     fun tryRestore() {
         val auth = accountClient.storedAuthentication() ?: return

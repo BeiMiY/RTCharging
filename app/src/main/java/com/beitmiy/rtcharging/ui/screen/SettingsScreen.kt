@@ -22,6 +22,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -47,7 +48,7 @@ fun SettingsScreen(vm: RTChargingViewModel) {
     var password by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    var usePhone by remember { mutableStateOf(false) }
+    var usePhone by remember { mutableStateOf(true) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -87,11 +88,18 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = code, onValueChange = { code = it },
-                                label = { Text("验证码") }, singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = code, onValueChange = { code = it },
+                                    label = { Text("验证码") }, singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                OutlinedButton(
+                                    onClick = { vm.sendVerificationCode(phone) },
+                                    enabled = phone.length == 11,
+                                ) { Text("发送验证码") }
+                            }
                             Spacer(Modifier.height(8.dp))
                             Button(
                                 onClick = { vm.signInPhone(phone, code) },
