@@ -384,18 +384,27 @@ class AnkerAccountClient(private val context: Context) {
 
     // ---- Crypto helpers ----
 
-    /** Extracts the 65-byte uncompressed P-256 point (0x04 || X || Y) as hex. */
+    /**
+     * Extracts the 65-byte uncompressed P-256 point (0x04 || X || Y) from the
+     * X.509 encoded public key. Scans for 0x04 followed by 64 non-zero bytes.
+     * This is more reliable than ECPublicKey.getW().getX() which may not be
+     * available on all JDK/Android runtime versions.
+     */
     private fun rawPublicKeyHex(publicKey: java.security.PublicKey): String {
-        val ecKey = publicKey as java.security.interfaces.ECPublicKey
-        val x = leftPad32(ecKey.w.x)
-        val y = leftPad32(ecKey.w.y)
-        return (byteArrayOf(0x04) + x + y).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
-    }
-
-    private fun leftPad32(value: java.math.BigInteger): ByteArray {
-        val bytes = value.toByteArray()
-        val body = if (bytes.size == 33 && bytes[0] == 0.toByte()) bytes.copyOfRange(1, 33) else bytes
-        return if (body.size == 32) body else ByteArray(32 - body.size) + body
+        val encoded = publicKey.encoded ?: throw IllegalStateException("Public key encoding failed")
+        for (i in 0..encoded.size - 65) {
+            if ((encoded[i].toInt() and 0xFF) == 0x04) {
+                var valid = true
+                for (j in i + 1 until i + 65) {
+                    if (encoded[j] == 0.toByte()) { valid = false; break }
+                }
+                if (valid) {
+                    val point = encoded.copyOfRange(i, i + 65)
+                    return point.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+                }
+            }
+        }
+        throw IllegalStateException("Could not extract EC point from X.509 encoding (len=${encoded.size})")
     }
 
     private fun generateEphemeralKeyPair(): java.security.KeyPair {

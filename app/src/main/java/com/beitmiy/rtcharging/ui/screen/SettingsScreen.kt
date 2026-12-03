@@ -118,6 +118,7 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                                 if (countdown > 0) {
                                     Text("$countdown 秒后可重新发送", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                            }
                             Spacer(Modifier.height(8.dp))
                             Button(
                                 onClick = { vm.signInPhone(phone, code) },
