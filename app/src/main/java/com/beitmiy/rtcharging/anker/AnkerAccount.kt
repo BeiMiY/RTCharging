@@ -130,7 +130,7 @@ class AnkerAccountClient(private val context: Context) {
             val body = JSONObject().apply {
                 put("ab", country)
                 put("client_secret_info", JSONObject().apply {
-                    put("public_key", hexEncode(keyPair.`public`.encoded!!))
+                    put("public_key", rawPublicKeyHex(keyPair.`public`))
                 })
                 put("enc", 0)
                 put("email", email)
@@ -161,7 +161,7 @@ class AnkerAccountClient(private val context: Context) {
                 put("phone_number", phone)
                 put("verify_code", code)
                 put("client_secret_info", JSONObject().apply {
-                    put("public_key", hexEncode(keyPair.`public`.encoded!!))
+                    put("public_key", rawPublicKeyHex(keyPair.`public`))
                 })
             }
             val response = phonePost(server, "/passport/phone_verification_login", body)
@@ -383,6 +383,22 @@ class AnkerAccountClient(private val context: Context) {
     }
 
     // ---- Crypto helpers ----
+
+    /** Extracts the 65-byte uncompressed P-256 point (0x04 || X || Y) as hex. */
+    private fun rawPublicKeyHex(publicKey: java.security.PublicKey): String {
+        val factory = java.security.KeyFactory.getInstance("EC")
+        val spec = factory.getKeySpec(publicKey, java.security.spec.ECPublicKeySpec::class.java)
+        val q = spec.q
+        val x = leftPad32(q.x)
+        val y = leftPad32(q.y)
+        return (byteArrayOf(0x04) + x + y).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+    }
+
+    private fun leftPad32(value: java.math.BigInteger): ByteArray {
+        val bytes = value.toByteArray()
+        val body = if (bytes.size == 33 && bytes[0] == 0.toByte()) bytes.copyOfRange(1, 33) else bytes
+        return if (body.size == 32) body else ByteArray(32 - body.size) + body
+    }
 
     private fun generateEphemeralKeyPair(): java.security.KeyPair {
         val gen = KeyPairGenerator.getInstance("EC")

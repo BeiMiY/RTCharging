@@ -29,13 +29,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.beitmiy.rtcharging.cloudsession.CloudPhase
 import com.beitmiy.rtcharging.prefs.Preferences
 import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
@@ -49,6 +53,8 @@ fun SettingsScreen(vm: RTChargingViewModel) {
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var usePhone by remember { mutableStateOf(true) }
+    var countdown by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -96,9 +102,19 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 OutlinedButton(
-                                    onClick = { vm.sendVerificationCode(phone) },
-                                    enabled = phone.length == 11,
-                                ) { Text("发送验证码") }
+                                    onClick = {
+                                        vm.sendVerificationCode(phone)
+                                        scope.launch {
+                                            for (i in 60 downTo 1) {
+                                                countdown = i
+                                                delay(1000)
+                                            }
+                                            countdown = 0
+                                        }
+                                    },
+                                    enabled = phone.length == 11 && countdown == 0,
+                                ) {
+                                    Text(if (countdown > 0) "重新发送(${countdown}s)" else "发送验证码")
                             }
                             Spacer(Modifier.height(8.dp))
                             Button(
