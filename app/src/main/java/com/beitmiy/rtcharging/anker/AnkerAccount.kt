@@ -305,7 +305,7 @@ class AnkerAccountClient(private val context: Context) {
      */
     private suspend fun phonePost(server: String, path: String, body: JSONObject): JSONObject =
         withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val url = "$server/$path"
+            val url = "$server$path"
             val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
             connection.requestMethod = "POST"
             connection.doOutput = true
@@ -320,7 +320,7 @@ class AnkerAccountClient(private val context: Context) {
             connection.setRequestProperty("Language", "zh-Hans")
             connection.setRequestProperty("X-App-Key", "CN")
             connection.setRequestProperty("Timezone", gmtString())
-            connection.setRequestProperty("X-Auth-TS", System.currentTimeMillis().toString())
+            connection.setRequestProperty("X-Auth-TS", (System.currentTimeMillis() / 1000).toString())
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val responseCode = connection.responseCode
             val response = if (responseCode in 200..299) {
@@ -339,7 +339,7 @@ class AnkerAccountClient(private val context: Context) {
         country: String,
         authToken: String?,
     ): JSONObject = withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val url = "$server/$path"
+        val url = if (path.startsWith("/")) "$server$path" else "$server/$path"
         val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         connection.requestMethod = "POST"
         connection.doOutput = true
