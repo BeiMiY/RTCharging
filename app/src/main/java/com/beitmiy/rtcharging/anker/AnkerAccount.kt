@@ -245,10 +245,20 @@ class AnkerAccountClient(private val context: Context) {
             val response = cloudPost(auth.server, "power_service/v1/app/get_relate_and_bind_devices", body, auth.regionCode, auth.authToken)
             val code = response.optInt("code", -1)
             if (code != 0) return Result.failure(IllegalArgumentException(response.optString("msg", "获取设备列表失败")))
-            val data = response.optJSONArray("data") ?: return Result.success(emptyList())
+            // Go version: post() unmarshals envelope.Data into struct{ Data []BoundDevice `json:"data"` }
+            // This means the API response is {"code":0, "data":{"data":[...]}} (nested)
+            // Handle both nested and flat formats
+            val dataArray: org.json.JSONArray? = run {
+                val raw = response.opt("data")
+                when (raw) {
+                    is org.json.JSONArray -> raw
+                    is org.json.JSONObject -> raw.optJSONArray("data") ?: raw.optJSONArray("list")
+                    else -> null
+                }
+            } ?: return Result.success(emptyList())
             val devices = mutableListOf<BoundDevice>()
-            for (i in 0 until data.length()) {
-                val d = data.getJSONObject(i)
+            for (i in 0 until dataArray!!.length()) {
+                val d = dataArray.getJSONObject(i)
                 val serial = d.optString("device_sn")
                 val productCode = d.optString("product_code")
                 if (serial.isEmpty() || productCode.isEmpty()) continue
