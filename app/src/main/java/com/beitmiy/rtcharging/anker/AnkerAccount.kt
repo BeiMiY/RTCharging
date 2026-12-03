@@ -164,7 +164,7 @@ class AnkerAccountClient(private val context: Context) {
                     put("public_key", hexEncode(keyPair.`public`.encoded!!))
                 })
             }
-            val response = cloudPost(server, "/passport/phone_verification_login", body, "CN", authToken = null, chinaHeaders = true)
+            val response = phonePost(server, "/passport/phone_verification_login", body)
             parseLoginResponse(response, "CN", server)
         } catch (e: Exception) {
             Result.failure(e)
@@ -180,11 +180,17 @@ class AnkerAccountClient(private val context: Context) {
             val server = AnkerRegion.CN_SERVER
             val body = JSONObject().apply {
                 put("phone_number", phone)
+                put("kind", "login")
             }
-            val response = cloudPost(server, "/passport/phone_verification_code", body, "CN", authToken = null, chinaHeaders = true)
+            val response = phonePost(server, "/passport/phone_verification_code", body)
             val code = response.optInt("code", -1)
             if (code != 0) {
-                Result.failure(IllegalArgumentException(response.optString("msg", "发送验证码失败")))
+                val msg = when (code) {
+                    26124 -> "该手机号尚未注册，请先在安克 App 注册并绑定设备"
+                    26008, 26125 -> "验证码发送失败，请稍后重试"
+                    else -> response.optString("msg", "发送验证码失败")
+                }
+                Result.failure(IllegalArgumentException(msg))
             } else {
                 Result.success(Unit)
             }
@@ -293,13 +299,45 @@ class AnkerAccountClient(private val context: Context) {
 
     // ---- HTTP helper ----
 
+    /**
+     * Phone-specific POST using chinaHeaders (PHONE model-type, App-Version,
+     * X-App-Key, X-Auth-TS) — matching the Go phoneRequest.
+     */
+    private suspend fun phonePost(server: String, path: String, body: JSONObject): JSONObject =
+        withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val url = "$server/$path"
+            val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 30_000
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Model-Type", "PHONE")
+            connection.setRequestProperty("App-Name", "anker_power")
+            connection.setRequestProperty("App-Version", "3.23.0")
+            connection.setRequestProperty("Os-Type", "android")
+            connection.setRequestProperty("Country", "CN")
+            connection.setRequestProperty("Language", "zh-Hans")
+            connection.setRequestProperty("X-App-Key", "CN")
+            connection.setRequestProperty("Timezone", gmtString())
+            connection.setRequestProperty("X-Auth-TS", System.currentTimeMillis().toString())
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val responseCode = connection.responseCode
+            val response = if (responseCode in 200..299) {
+                connection.inputStream.bufferedReader().readText()
+            } else {
+                connection.errorStream?.bufferedReader()?.readText() ?: "{}"
+            }
+            connection.disconnect()
+            JSONObject(response)
+        }
+
     private suspend fun cloudPost(
         server: String,
         path: String,
         body: JSONObject,
         country: String,
         authToken: String?,
-        chinaHeaders: Boolean = false,
     ): JSONObject = withContext(kotlinx.coroutines.Dispatchers.IO) {
         val url = "$server/$path"
         val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
@@ -312,14 +350,12 @@ class AnkerAccountClient(private val context: Context) {
         connection.setRequestProperty("app-name", "anker_power")
         connection.setRequestProperty("os-type", "android")
         connection.setRequestProperty("country", country)
-        connection.setRequestProperty("timezone", "GMT+08:00")
+        connection.setRequestProperty("timezone", gmtString())
         if (authToken != null) {
             connection.setRequestProperty("x-auth-token", authToken)
         }
-        connection.setRequestProperty("gtoken", if (userIdForGtoken.isNotEmpty()) md5Hex(userIdForGtoken) else "")
-        if (chinaHeaders && authToken != null) {
-            connection.setRequestProperty("x-app-key", "CN")
-            connection.setRequestProperty("language", "zh-Hans")
+        if (userIdForGtoken.isNotEmpty()) {
+            connection.setRequestProperty("gtoken", md5Hex(userIdForGtoken))
         }
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val responseCode = connection.responseCode
@@ -333,6 +369,13 @@ class AnkerAccountClient(private val context: Context) {
     }
 
     private var userIdForGtoken: String = ""
+
+    private fun gmtString(): String {
+        val offset = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
+        val sign = if (offset < 0) "-" else "+"
+        val absOffset = Math.abs(offset)
+        return "GMT$sign${absOffset / 3600}:${(absOffset % 3600) / 60}"
+    }
 
     private fun md5Hex(input: String): String {
         val md = java.security.MessageDigest.getInstance("MD5")
