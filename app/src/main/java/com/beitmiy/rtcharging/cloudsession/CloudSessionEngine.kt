@@ -326,9 +326,10 @@ class CloudSessionEngine(
         energyService.breakObservation()
     }
 
-    /** Logout: disconnect MQTT, show login form, keep credentials for auto-restore on next launch. */
+    /** Logout: disconnect MQTT, delete credentials, show login form. */
     fun logout() {
         disconnect()
+        accountClient.deleteAuthentication()
         _snapshot.value = _snapshot.value.copy(
             signedIn = false, phase = CloudPhase.IDLE, selectedDevice = null, failure = null
         )
