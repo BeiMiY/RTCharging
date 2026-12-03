@@ -79,7 +79,10 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                             Text("总功率: %.1f W".format(cloud.totalPower), fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Button(onClick = { vm.disconnectCloud() }) { Text("断开云端连接") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { vm.disconnectCloud() }, modifier = Modifier.weight(1f)) { Text("断开连接") }
+                            OutlinedButton(onClick = { vm.logout() }, modifier = Modifier.weight(1f)) { Text("退出账号") }
+                        }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("手机验证码登录", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -114,9 +117,6 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                                     enabled = phone.length == 11 && countdown == 0,
                                 ) {
                                     Text(if (countdown > 0) "重新发送(${countdown}s)" else "发送验证码")
-                                }
-                                if (countdown > 0) {
-                                    Text("$countdown 秒后可重新发送", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             Spacer(Modifier.height(8.dp))

@@ -320,6 +320,14 @@ class CloudSessionEngine(
         energyService.breakObservation()
     }
 
+    /** Logout: delete credentials and reset cloud session. */
+    fun logout() {
+        disconnect()
+        accountClient.deleteAuthentication()
+        currentAuth = null
+        _snapshot.value = CloudSnapshot()
+    }
+
     fun setPortOutput(port: Int, on: Boolean) {
         val device = currentDevice ?: return
         val auth = currentAuth ?: return

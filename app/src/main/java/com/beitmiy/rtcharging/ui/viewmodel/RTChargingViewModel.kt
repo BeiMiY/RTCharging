@@ -83,6 +83,7 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
     fun connectCloudDevice(device: BoundDevice) = cloudEngine.connectToDevice(device)
     fun disconnectCloud() = cloudEngine.disconnect()
     fun cloudEndSession() = cloudEngine.endSession()
+    fun logout() = cloudEngine.logout()
 
     // Energy
     fun endEnergySession() {
