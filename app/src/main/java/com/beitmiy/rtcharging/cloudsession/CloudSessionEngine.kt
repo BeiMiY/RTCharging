@@ -220,6 +220,14 @@ class CloudSessionEngine(
                     deviceSerial = device.deviceSerial,
                     productCode = device.productCode,
                 )
+                // Set realtime refresh action after construction
+                subscriber.realtimeRefreshAction = {
+                    scope.launch {
+                        val frame = A2345Commands.buildRealtimeTrigger()
+                        val envelope = A2345Commands.buildCommandEnvelope(frame, auth.userID, device.deviceSerial, creds.certificateID)
+                        subscriber.sendCommand(envelope)
+                    }
+                }
                 val connResult = subscriber.connect()
                 if (connResult.isSuccess) {
                     mqtt = subscriber

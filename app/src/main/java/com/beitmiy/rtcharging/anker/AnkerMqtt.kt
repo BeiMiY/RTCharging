@@ -192,6 +192,7 @@ class AnkerMqttSubscriber(
     private val credentials: MqttCredentials,
     private val deviceSerial: String,
     private val productCode: String,
+    var realtimeRefreshAction: () -> Unit = {},
 ) {
     private var sslSocketField: javax.net.ssl.SSLSocket? = null
     private var inputStream: java.io.DataInputStream? = null
@@ -318,6 +319,20 @@ class AnkerMqttSubscriber(
                     outputStream?.flush()
                 } catch (e: Exception) {
                     break
+                }
+            }
+        }
+        // Realtime refresh: re-send realtime trigger every 8 seconds (matching Go version)
+        realtimeRefreshTimer = scope.launch {
+            while (isActive) {
+                delay(8_000)
+                if (subscribed) {
+                    try {
+                        realtimeRefreshAction()
+                        CloudLog.log("MQTT: 重发realtime trigger")
+                    } catch (e: Exception) {
+                        CloudLog.log("MQTT: 重发trigger失败 ${e.message}")
+                    }
                 }
             }
         }
