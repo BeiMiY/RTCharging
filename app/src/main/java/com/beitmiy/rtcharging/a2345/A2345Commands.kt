@@ -101,6 +101,7 @@ object AnkerPayloadDecoder {
             val json = org.json.JSONObject(String(payload, Charsets.UTF_8))
             decodeJsonEnvelope(json)
         } catch (e: Exception) {
+            com.beitmiy.rtcharging.cloudsession.CloudLog.log("Payload: JSON解析失败 ${e.javaClass.name}: ${e.message}")
             emptyList()
         }
     }
