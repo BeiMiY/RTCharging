@@ -342,6 +342,7 @@ class AnkerMqttSubscriber(
                     MqttCodec.PacketType.PUBLISH -> {
                         val qos = (packet.flags shr 1) and 0x03
                         val (topic, payload, packetId) = MqttCodec.parsePublishFull(packet.body, qos)
+                        CloudLog.log("MQTT: PUBLISH topic=$topic qos=$qos payload=${payload.size}B")
                         onMessage(payload)
                         if (packetId != null && qos == 1) {
                             outputStream?.write(MqttCodec.encodePuback(packetId))
