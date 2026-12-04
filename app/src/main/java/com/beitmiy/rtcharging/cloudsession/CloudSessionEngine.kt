@@ -233,6 +233,7 @@ class CloudSessionEngine(
             CloudLog.log("MQTT: 发送初始命令 device=${device.deviceSerial}")
             listOf(
                 A2345Commands.buildReadAll(),
+                A2345Commands.buildRealtimeProbe(),
                 A2345Commands.buildRealtimeTrigger(),
             ).forEach { frame ->
                 val envelope = A2345Commands.buildCommandEnvelope(frame, auth.userID, device.deviceSerial)

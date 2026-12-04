@@ -1,5 +1,6 @@
 package com.beitmiy.rtcharging.a2345
 
+import com.beitmiy.rtcharging.ble.TypedValue
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import android.util.Base64
@@ -24,11 +25,24 @@ object A2345Commands {
 
     fun buildReadAll(): ByteArray = buildFrame(CMD_READ_ALL, emptyList())
 
+    fun buildRealtimeProbe(countryCode: String = "CN", ownerUserID: String = ""): ByteArray {
+        val fields = mutableListOf<A2345FrameCodec.Tlv>()
+        // A2: country code as typed bytes (0x04 || countryCode)
+        fields.add(A2345FrameCodec.Tlv(0xA2.toByte(), TypedValue.encode(TypedValue.Bytes(countryCode.toByteArray()))))
+        // A3: owner user ID as typed bytes (if non-empty)
+        if (ownerUserID.isNotEmpty()) {
+            fields.add(A2345FrameCodec.Tlv(0xA3.toByte(), TypedValue.encode(TypedValue.Bytes(ownerUserID.toByteArray()))))
+        }
+        // A5: 0x01 as typed u8 (0x01 || 0x01)
+        fields.add(A2345FrameCodec.Tlv(0xA5.toByte(), TypedValue.encode(TypedValue.U8(1))))
+        return buildFrame(CMD_BIND_SUCCESS, fields)
+    }
+
     fun buildRealtimeTrigger(): ByteArray {
         val triggerBytes = byteArrayOf(0x01.toByte(), 0x00.toByte(), 0x03.toByte(), 0x15.toByte(),
             0x01.toByte(), 0x01.toByte(), 0x00.toByte(), 0x00.toByte(), 0x00.toByte())
         return buildFrame(CMD_REALTIME_TRIGGER, listOf(
-            A2345FrameCodec.Tlv(0xA2.toByte(), triggerBytes),
+            A2345FrameCodec.Tlv(0xA2.toByte(), TypedValue.encode(TypedValue.Bytes(triggerBytes))),
         ))
     }
 
