@@ -285,7 +285,10 @@ class AnkerAccountClient(private val context: Context) {
             val response = cloudPost(auth.server, "app/devicemanage/get_user_mqtt_info", body, auth.regionCode, auth.authToken)
             val code = response.optInt("code", -1)
             if (code != 0) return Result.failure(IllegalArgumentException(response.optString("msg", "获取MQTT凭据失败")))
-            val data = response.optJSONObject("data") ?: return Result.failure(IllegalArgumentException("MQTT响应缺少数据"))
+            // Handle both flat and nested data formats
+            val data = response.optJSONObject("data")
+                ?: response.optJSONObject("data")?.optJSONObject("data")
+                ?: return Result.failure(IllegalArgumentException("MQTT响应缺少数据"))
             val userID = data.optString("user_id")
             val appName = data.optString("app_name")
             val thingName = data.optString("thing_name")
@@ -468,8 +471,11 @@ class AnkerAccountClient(private val context: Context) {
         bytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
 
     private fun pemToDer(pem: String): ByteArray {
-        val lines = pem.lines().filter { !it.startsWith("-----") && !it.isBlank() }
-        return Base64.decode(lines.joinToString(""), Base64.NO_WRAP)
+        // Match Go's decodePEM: strict BEGIN/END marker parsing
+        val headerRegex = Regex("-----BEGIN ([^-]+)-----(.*)-----END \\1-----".trimMargin(), RegexOption.DOT_MATCHES_ALL)
+        val match = headerRegex.find(pem) ?: return ByteArray(0)
+        val body = match.groupValues[2].replace(Regex("\\s"), "")
+        return Base64.decode(body, Base64.NO_WRAP)
     }
 
     companion object

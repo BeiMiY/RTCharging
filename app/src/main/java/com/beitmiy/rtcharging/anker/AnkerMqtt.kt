@@ -211,10 +211,10 @@ class AnkerMqttSubscriber(
     suspend fun connect(): Result<Unit> {
         return withContext(Dispatchers.IO) {
         try {
+            // Step 1: Build KeyStore with cert + key
             val sslContext = SSLContext.getInstance("TLS")
             val keyStore = KeyStore.getInstance("PKCS12")
             keyStore.load(null, null)
-            // Use certificate DER and private key DER to build a KeyStore
             val certFactory = CertificateFactory.getInstance("X.509")
             val cert = certFactory.generateCertificate(java.io.ByteArrayInputStream(credentials.certificateDer))!!
             keyStore.setKeyEntry(
@@ -229,6 +229,7 @@ class AnkerMqttSubscriber(
             trustManagerFactory.init(null as KeyStore?)
             sslContext.init(keyManagerFactory.keyManagers, trustManagerFactory.trustManagers, null)
 
+            // Step 2: Connect TLS socket
             val sslSocket = sslContext.socketFactory.createSocket(
                 credentials.endpoint, 8883,
             ) as javax.net.ssl.SSLSocket
@@ -237,31 +238,31 @@ class AnkerMqttSubscriber(
             inputStream = java.io.DataInputStream(sslSocket.getInputStream())
             outputStream = java.io.DataOutputStream(sslSocket.getOutputStream())
 
-            // Send CONNECT
+            // Step 3: Send CONNECT
             val connectFrame = MqttCodec.encodeConnect(clientId, 60)
             outputStream!!.write(connectFrame)
             outputStream!!.flush()
 
-            // Wait for CONNACK
+            // Step 4: Wait for CONNACK
             val connack = readPacket()
             if (connack == null || connack.type != MqttCodec.PacketType.CONNACK) {
-                return@withContext Result.failure(IllegalStateException("MQTT CONNACK not received"))
+                return@withContext Result.failure(IllegalStateException("CONNACK not received (socket closed)"))
             }
             val connackCode = MqttCodec.parseConnectAck(connack.body)
             if (connackCode != 0) {
-                return@withContext Result.failure(IllegalStateException("MQTT connection rejected: $connackCode"))
+                return@withContext Result.failure(IllegalStateException("Connection rejected: $connackCode"))
             }
             connected = true
 
-            // Send SUBSCRIBE
+            // Step 5: Send SUBSCRIBE
             val subscribeFrame = MqttCodec.encodeSubscribe(1, subscriptionTopic, 0)
             outputStream!!.write(subscribeFrame)
             outputStream!!.flush()
 
-            // Wait for SUBACK
+            // Step 6: Wait for SUBACK
             val suback = readPacket()
             if (suback == null || suback.type != MqttCodec.PacketType.SUBACK) {
-                return@withContext Result.failure(IllegalStateException("MQTT SUBACK not received"))
+                return@withContext Result.failure(IllegalStateException("SUBACK not received (socket closed)"))
             }
             subscribed = true
 
