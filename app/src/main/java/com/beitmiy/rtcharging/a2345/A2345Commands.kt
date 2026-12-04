@@ -1,6 +1,5 @@
 package com.beitmiy.rtcharging.a2345
 
-import com.beitmiy.rtcharging.ble.TypedValue
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import android.util.Base64
@@ -13,6 +12,7 @@ import android.util.Base64
  */
 object A2345Commands {
     const val CMD_READ_ALL = 0x0200
+    const val CMD_THEME_STATUS = 0x0202
     const val CMD_REALTIME_TRIGGER = 0x020B
     const val CMD_PORT_OUTPUT = 0x0207
     const val CMD_PORT_TIMER = 0x0209
@@ -21,30 +21,14 @@ object A2345Commands {
     const val CMD_SCREEN_BRIGHTNESS = 0x0204
     const val CMD_CHARGING_MODE = 0x0206
     const val CMD_GYROSCOPE = 0x020D
-    const val CMD_THEME_STATUS = 0x0202
 
     fun buildReadAll(): ByteArray = buildFrame(CMD_READ_ALL, emptyList())
 
-    fun buildRealtimeProbe(countryCode: String = "CN", ownerUserID: String = ""): ByteArray {
-        val fields = mutableListOf<A2345FrameCodec.Tlv>()
-        // A2: country code as typed bytes (0x04 || countryCode)
-        fields.add(A2345FrameCodec.Tlv(0xA2.toByte(), TypedValue.encode(TypedValue.Bytes(countryCode.toByteArray()))))
-        // A3: owner user ID as typed bytes (if non-empty)
-        if (ownerUserID.isNotEmpty()) {
-            fields.add(A2345FrameCodec.Tlv(0xA3.toByte(), TypedValue.encode(TypedValue.Bytes(ownerUserID.toByteArray()))))
-        }
-        // A5: 0x01 as typed u8 (0x01 || 0x01)
-        fields.add(A2345FrameCodec.Tlv(0xA5.toByte(), TypedValue.encode(TypedValue.U8(1))))
-        return buildFrame(CMD_BIND_SUCCESS, fields)
-    }
+    /** ThemeStatus: 0x0202 with no fields (matching Go's ThemeStatus()). */
+    fun buildThemeStatus(): ByteArray = buildFrame(CMD_THEME_STATUS, emptyList())
 
-    fun buildRealtimeTrigger(): ByteArray {
-        val triggerBytes = byteArrayOf(0x01.toByte(), 0x00.toByte(), 0x03.toByte(), 0x15.toByte(),
-            0x01.toByte(), 0x01.toByte(), 0x00.toByte(), 0x00.toByte(), 0x00.toByte())
-        return buildFrame(CMD_REALTIME_TRIGGER, listOf(
-            A2345FrameCodec.Tlv(0xA2.toByte(), TypedValue.encode(TypedValue.Bytes(triggerBytes))),
-        ))
-    }
+    /** RealtimeTrigger: 0x020B with no fields (matching Go's RealtimeTrigger()). */
+    fun buildRealtimeTrigger(): ByteArray = buildFrame(CMD_REALTIME_TRIGGER, emptyList())
 
     fun buildPortOutput(port: Int, on: Boolean): ByteArray {
         val state = if (on) 1 else 0
