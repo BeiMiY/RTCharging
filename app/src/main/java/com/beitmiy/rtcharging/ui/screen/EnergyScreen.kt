@@ -215,8 +215,8 @@ private fun SessionLedgerCard(sessions: List<com.beitmiy.rtcharging.energy.Energ
             if (sessions.isEmpty()) {
                 Text("暂无记录", style = MaterialTheme.typography.bodySmall)
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(sessions) { s ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sessions.take(20).forEach { s ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
