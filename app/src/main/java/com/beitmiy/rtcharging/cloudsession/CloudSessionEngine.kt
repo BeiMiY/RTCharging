@@ -214,7 +214,7 @@ class CloudSessionEngine(
             val result = accountClient.getMqttCredentials(auth)
             if (result.isSuccess) {
                 val creds = result.getOrNull()!!
-                CloudLog.log("MQTT: 凭据成功 endpoint=${creds.endpoint} appName=${creds.appName} thingName=${creds.thingName}")
+                CloudLog.log("MQTT: 凭据成功 endpoint=${creds.endpoint} appName=${creds.appName} thingName=${creds.thingName} certID=${creds.certificateID}")
                 val subscriber = AnkerMqttSubscriber(
                     credentials = creds,
                     deviceSerial = device.deviceSerial,

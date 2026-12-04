@@ -35,4 +35,3 @@ app/src/main/java/com/beitmiy/rtcharging/
 
 产物：`app/build/outputs/apk/release/app-release.apk`
 
-> AI生成
