@@ -54,8 +54,8 @@ object MqttCodec {
         body.write((keepAlive shr 8) and 0xFF)
         body.write(keepAlive and 0xFF)
         val idBytes = clientId.toByteArray()
-        body.write(idBytes.size and 0xFF)
         body.write((idBytes.size shr 8) and 0xFF)
+        body.write(idBytes.size and 0xFF)
         body.write(idBytes)
         return encodeFrame(PacketType.CONNECT.encode(0x02), body.toByteArray())
     }
@@ -65,8 +65,8 @@ object MqttCodec {
         body.write((packetId shr 8) and 0xFF)
         body.write(packetId and 0xFF)
         val topicBytes = topic.toByteArray()
-        body.write(topicBytes.size and 0xFF)
         body.write((topicBytes.size shr 8) and 0xFF)
+        body.write(topicBytes.size and 0xFF)
         body.write(topicBytes)
         body.write(qos)
         return encodeFrame(PacketType.SUBSCRIBE.encode(0x02), body.toByteArray())
@@ -75,8 +75,8 @@ object MqttCodec {
     fun encodePublish(topic: String, payload: ByteArray, qos: Int = 0, retain: Boolean = false, dup: Boolean = false, packetId: Int = 0): ByteArray {
         val body = ByteArrayOutputStream()
         val topicBytes = topic.toByteArray()
-        body.write(topicBytes.size and 0xFF)
         body.write((topicBytes.size shr 8) and 0xFF)
+        body.write(topicBytes.size and 0xFF)
         body.write(topicBytes)
         if (qos > 0) {
             body.write((packetId shr 8) and 0xFF)
