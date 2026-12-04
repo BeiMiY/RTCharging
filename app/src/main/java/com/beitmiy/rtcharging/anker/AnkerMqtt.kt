@@ -385,9 +385,30 @@ class AnkerMqttSubscriber(
             0x05.toByte(), 0x00.toByte(),
         )
         val version = byteArrayOf(0x02.toByte(), 0x01.toByte(), 0x00.toByte())
-        val octetStringHeader = byteArrayOf(0x04.toByte(), pkcs1Der.size.toByte())
-        val inner = version + rsaOid + octetStringHeader + pkcs1Der
-        val header = byteArrayOf(0x30.toByte(), inner.size.toByte())
-        return header + inner
+        // OCTET STRING wrapper with proper DER length encoding
+        val octetString = derEncode(0x04, pkcs1Der)
+        val inner = version + rsaOid + octetString + pkcs1Der
+        // SEQUENCE wrapper with proper DER length encoding
+        return derEncode(0x30, inner)
+    }
+
+    /** DER-encodes a TLV: tag + length + value, with long-form length for >127 bytes. */
+    private fun derEncode(tag: Byte, value: ByteArray): ByteArray {
+        val lenBytes = if (value.size < 128) {
+            byteArrayOf(value.size.toByte())
+        } else {
+            // Long form: 0x80 | numLenBytes, then length bytes (big-endian)
+            var temp = value.size
+            val lenBuf = ByteArray(4)
+            var i = 3
+            while (temp > 0 && i >= 0) {
+                lenBuf[i] = (temp and 0xFF).toByte()
+                temp = temp shr 8
+                i--
+            }
+            val numLenBytes = (3 - i)
+            byteArrayOf((0x80 or numLenBytes).toByte()) + lenBuf.copyOfRange(i + 1, 4)
+        }
+        return byteArrayOf(tag) + lenBytes + value
     }
 }
