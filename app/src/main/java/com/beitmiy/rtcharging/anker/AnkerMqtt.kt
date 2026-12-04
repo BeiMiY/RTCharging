@@ -45,7 +45,8 @@ object MqttCodec {
     fun encodeConnect(clientId: String, keepAlive: Int, cleanSession: Boolean = true): ByteArray {
         val out = ByteArrayOutputStream()
         val body = ByteArrayOutputStream()
-        // Protocol name "MQTT" length 4
+        // Protocol name "MQTT" length 4 (2-byte big-endian: 0x00, 0x04)
+        body.write(0)
         body.write(4)
         body.write("MQTT".toByteArray())
         // Protocol level 4, connect flags
