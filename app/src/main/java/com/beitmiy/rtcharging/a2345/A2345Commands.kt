@@ -126,13 +126,35 @@ object AnkerPayloadDecoder {
             when {
                 key.equals("data", ignoreCase = true) || key.equals("payload", ignoreCase = true) -> {
                     if (value is String) {
+                        // Try as base64 FF09 frame first
                         val frame = tryDecodeBase64(value)
-                        if (frame != null) frames.add(frame)
+                        if (frame != null) {
+                            frames.add(frame)
+                        } else {
+                            // Try as nested JSON string (e.g. "payload":"{\"data\":\"base64...\"}")
+                            try {
+                                val nested = org.json.JSONObject(value)
+                                walkJson(nested, frames, depth + 1)
+                            } catch (e: Exception) {
+                            }
+                        }
                     } else if (value is org.json.JSONObject) {
                         walkJson(value, frames, depth + 1)
                     }
                 }
                 value is org.json.JSONObject -> walkJson(value, frames, depth + 1)
+                value is org.json.JSONArray -> walkArray(value, frames, depth + 1)
+            }
+        }
+    }
+
+    private fun walkArray(array: org.json.JSONArray, frames: MutableList<A2345FrameCodec.Frame>, depth: Int) {
+        if (depth > 8) return
+        for (i in 0 until array.length()) {
+            val value = array.opt(i)
+            when {
+                value is org.json.JSONObject -> walkJson(value, frames, depth + 1)
+                value is org.json.JSONArray -> walkArray(value, frames, depth + 1)
             }
         }
     }
