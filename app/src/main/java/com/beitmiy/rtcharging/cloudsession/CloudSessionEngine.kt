@@ -215,7 +215,7 @@ class CloudSessionEngine(
                 } else {
                     _snapshot.value = _snapshot.value.copy(
                         phase = CloudPhase.RECONNECTING,
-                        failure = "MQTT连接失败: ${connResult.exceptionOrNull()?.message}",
+                        failure = "MQTT连接失败: ${connResult.exceptionOrNull()?.toString() ?: "未知错误"}",
                     )
                     scheduleReconnect(device, auth)
                 }

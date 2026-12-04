@@ -360,12 +360,34 @@ class AnkerMqttSubscriber(
     }
 
     private fun createPrivateKey(keyDer: ByteArray, pemType: String): java.security.PrivateKey {
-        // Use BouncyCastle or Android's built-in KeyFactory
-        // For RSA keys: PKCS8EncodedKeySpec
-        // For EC keys: PKCS8EncodedKeySpec
-        val keySpec = java.security.spec.PKCS8EncodedKeySpec(keyDer)
-        return java.security.KeyFactory.getInstance(
-            if (pemType.contains("EC")) "EC" else "RSA",
-        ).generatePrivate(keySpec)
+        return try {
+            val keySpec = java.security.spec.PKCS8EncodedKeySpec(keyDer)
+            java.security.KeyFactory.getInstance(
+                if (pemType.contains("EC")) "EC" else "RSA",
+            ).generatePrivate(keySpec)
+        } catch (e: Exception) {
+            if (pemType.contains("RSA")) {
+                val pkcs8Der = wrapPkcs1InPkcs8(keyDer)
+                val keySpec = java.security.spec.PKCS8EncodedKeySpec(pkcs8Der)
+                java.security.KeyFactory.getInstance("RSA").generatePrivate(keySpec)
+            } else {
+                throw e
+            }
+        }
+    }
+
+    private fun wrapPkcs1InPkcs8(pkcs1Der: ByteArray): ByteArray {
+        val rsaOid = byteArrayOf(
+            0x30.toByte(), 0x0D.toByte(),
+            0x06.toByte(), 0x09.toByte(),
+            0x2A.toByte(), 0x86.toByte(), 0x48.toByte(), 0x86.toByte(), 0xF7.toByte(), 0x0D.toByte(),
+            0x01.toByte(), 0x01.toByte(), 0x01.toByte(),
+            0x05.toByte(), 0x00.toByte(),
+        )
+        val version = byteArrayOf(0x02.toByte(), 0x01.toByte(), 0x00.toByte())
+        val octetStringHeader = byteArrayOf(0x04.toByte(), pkcs1Der.size.toByte())
+        val inner = version + rsaOid + octetStringHeader + pkcs1Der
+        val header = byteArrayOf(0x30.toByte(), inner.size.toByte())
+        return header + inner
     }
 }
