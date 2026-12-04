@@ -1,5 +1,6 @@
 package com.beitmiy.rtcharging.anker
 
+import com.beitmiy.rtcharging.cloudsession.CloudLog
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -211,6 +212,7 @@ class AnkerMqttSubscriber(
     suspend fun connect(): Result<Unit> {
         return withContext(Dispatchers.IO) {
         try {
+            CloudLog.log("MQTT: 开始连接 endpoint=${credentials.endpoint} clientId=$clientId")
             // Step 1: Build KeyStore with cert + key
             val sslContext = SSLContext.getInstance("TLS")
             val keyStore = KeyStore.getInstance("PKCS12")
@@ -228,6 +230,7 @@ class AnkerMqttSubscriber(
             val trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
             trustManagerFactory.init(null as KeyStore?)
             sslContext.init(keyManagerFactory.keyManagers, trustManagerFactory.trustManagers, null)
+            CloudLog.log("MQTT: KeyStore 构建成功 cert=${credentials.certificateDer.size}B key=${credentials.privateKeyDer.size}B type=${credentials.privateKeyPemType}")
 
             // Step 2: Connect TLS socket
             val sslSocket = sslContext.socketFactory.createSocket(
@@ -237,24 +240,29 @@ class AnkerMqttSubscriber(
             sslSocketField = sslSocket
             inputStream = java.io.DataInputStream(sslSocket.getInputStream())
             outputStream = java.io.DataOutputStream(sslSocket.getOutputStream())
+            CloudLog.log("MQTT: TLS socket 已连接")
 
             // Step 3: Send CONNECT
             val connectFrame = MqttCodec.encodeConnect(clientId, 60)
+            CloudLog.log("MQTT: CONNECT 帧 ${connectFrame.size}B hex=${connectFrame.take(20).joinToString(""){"%02x".format(it.toInt() and 0xFF)}}")
             outputStream!!.write(connectFrame)
             outputStream!!.flush()
 
             // Step 4: Wait for CONNACK
             val connack = readPacket()
             if (connack == null || connack.type != MqttCodec.PacketType.CONNACK) {
+                CloudLog.log("MQTT: CONNACK 未收到 (socket closed)")
                 return@withContext Result.failure(IllegalStateException("CONNACK not received (socket closed)"))
             }
             val connackCode = MqttCodec.parseConnectAck(connack.body)
+            CloudLog.log("MQTT: CONNACK code=$connackCode")
             if (connackCode != 0) {
                 return@withContext Result.failure(IllegalStateException("Connection rejected: $connackCode"))
             }
             connected = true
 
             // Step 5: Send SUBSCRIBE
+            CloudLog.log("MQTT: SUBSCRIBE topic=$subscriptionTopic")
             val subscribeFrame = MqttCodec.encodeSubscribe(1, subscriptionTopic, 0)
             outputStream!!.write(subscribeFrame)
             outputStream!!.flush()
@@ -262,14 +270,17 @@ class AnkerMqttSubscriber(
             // Step 6: Wait for SUBACK
             val suback = readPacket()
             if (suback == null || suback.type != MqttCodec.PacketType.SUBACK) {
+                CloudLog.log("MQTT: SUBACK 未收到 (socket closed)")
                 return@withContext Result.failure(IllegalStateException("SUBACK not received (socket closed)"))
             }
             subscribed = true
+            CloudLog.log("MQTT: 连接成功 subscribed=$subscribed")
 
             // Start keepalive and realtime refresh timers
             startTimers()
             Result.success(Unit)
         } catch (e: Exception) {
+            CloudLog.log("MQTT: 异常 ${e.javaClass.name}: ${e.message}")
             disconnect()
             Result.failure(e)
         }

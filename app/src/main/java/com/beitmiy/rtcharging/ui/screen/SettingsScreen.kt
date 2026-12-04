@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.beitmiy.rtcharging.cloudsession.CloudLog
 import com.beitmiy.rtcharging.cloudsession.CloudPhase
 import com.beitmiy.rtcharging.prefs.Preferences
 import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
@@ -244,6 +246,25 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                             checked = prefs.showIconOnly,
                             onCheckedChange = { vm.setPrefs(prefs.copy(showIconOnly = it)) },
                         )
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("连接日志", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { CloudLog.clear() }) { Text("清空") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val logText = CloudLog.getLog()
+                    if (logText.isBlank()) {
+                        Text("暂无日志", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text(logText.trim(), style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
