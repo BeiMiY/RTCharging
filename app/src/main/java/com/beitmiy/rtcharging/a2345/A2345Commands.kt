@@ -97,9 +97,13 @@ object AnkerPayloadDecoder {
         // Try JSON envelope
         return try {
             val json = org.json.JSONObject(String(payload, Charsets.UTF_8))
-            decodeJsonEnvelope(json)
+            val frames = decodeJsonEnvelope(json)
+            if (frames.isEmpty()) {
+                com.beitmiy.rtcharging.cloudsession.CloudLog.log("Payload: JSON解析成功但无帧 payload=${payload.take(60).joinToString(""){"%02x".format(it.toInt() and 0xFF)}} text=${String(payload, Charsets.UTF_8).take(100)}")
+            }
+            frames
         } catch (e: Exception) {
-            com.beitmiy.rtcharging.cloudsession.CloudLog.log("Payload: JSON解析失败 ${e.javaClass.name}: ${e.message}")
+            com.beitmiy.rtcharging.cloudsession.CloudLog.log("Payload: JSON解析失败 ${e.javaClass.name}: ${e.message} payload=${payload.take(60).joinToString(""){"%02x".format(it.toInt() and 0xFF)}}")
             emptyList()
         }
     }

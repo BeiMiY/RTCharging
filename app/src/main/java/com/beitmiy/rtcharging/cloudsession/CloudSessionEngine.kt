@@ -89,9 +89,11 @@ class CloudSessionEngine(
     fun signInEmail(email: String, password: String, country: String) {
         _snapshot.value = _snapshot.value.copy(phase = CloudPhase.SIGNING_IN, signingIn = true)
         scope.launch {
+            CloudLog.log("登录: 邮箱登录 email=$email country=$country")
             val result = accountClient.loginEmail(email, password, country)
             if (result.isSuccess) {
                 val auth = result.getOrNull()!!
+                CloudLog.log("登录: 成功 userID=${auth.userID} server=${auth.server} region=${auth.regionCode}")
                 accountClient.saveAuthentication(auth)
                 currentAuth = auth
                 _snapshot.value = _snapshot.value.copy(
@@ -100,6 +102,7 @@ class CloudSessionEngine(
                 )
                 loadDevices(auth)
             } else {
+                CloudLog.log("登录: 失败 ${result.exceptionOrNull()?.toString()}")
                 _snapshot.value = _snapshot.value.copy(
                     phase = CloudPhase.IDLE, signingIn = false,
                     failure = result.exceptionOrNull()?.message,
@@ -112,9 +115,11 @@ class CloudSessionEngine(
     fun signInPhone(phone: String, code: String) {
         _snapshot.value = _snapshot.value.copy(phase = CloudPhase.SIGNING_IN, signingIn = true)
         scope.launch {
+            CloudLog.log("登录: 手机登录 phone=$phone")
             val result = accountClient.loginPhone(phone, code)
             if (result.isSuccess) {
                 val auth = result.getOrNull()!!
+                CloudLog.log("登录: 成功 userID=${auth.userID} server=${auth.server} region=${auth.regionCode}")
                 accountClient.saveAuthentication(auth)
                 currentAuth = auth
                 _snapshot.value = _snapshot.value.copy(
@@ -123,6 +128,7 @@ class CloudSessionEngine(
                 )
                 loadDevices(auth)
             } else {
+                CloudLog.log("登录: 失败 ${result.exceptionOrNull()?.toString()}")
                 _snapshot.value = _snapshot.value.copy(
                     phase = CloudPhase.IDLE, signingIn = false,
                     failure = result.exceptionOrNull()?.message,
@@ -158,9 +164,14 @@ class CloudSessionEngine(
 
     private fun loadDevices(auth: AnkerAuthentication) {
         scope.launch {
+            CloudLog.log("设备: 获取绑定设备列表")
             val result = accountClient.getBoundDevices(auth)
             if (result.isSuccess) {
-                val devices = result.getOrNull()!!.filter { it.productCode.equals("A2345", ignoreCase = true) }
+                val all = result.getOrNull()!!
+                CloudLog.log("设备: 获取到 ${all.size} 台设备")
+                val devices = all.filter { it.productCode.equals("A2345", ignoreCase = true) }
+                CloudLog.log("设备: 过滤A2345后 ${devices.size} 台")
+                devices.forEach { d -> CloudLog.log("设备: serial=${d.deviceSerial} name=${d.displayName} owner=${d.ownerUserId}") }
                 _snapshot.value = _snapshot.value.copy(devices = devices)
                 if (devices.size == 1) {
                     connectToDevice(devices.first(), auth)
@@ -173,6 +184,7 @@ class CloudSessionEngine(
                     )
                 }
             } else {
+                CloudLog.log("设备: 获取失败 ${result.exceptionOrNull()?.toString()}")
                 _snapshot.value = _snapshot.value.copy(
                     phase = CloudPhase.FAILED,
                     failure = result.exceptionOrNull()?.message,
@@ -198,9 +210,11 @@ class CloudSessionEngine(
 
     private fun connectMqtt(device: BoundDevice, auth: AnkerAuthentication) {
         scope.launch {
+            CloudLog.log("MQTT: 获取凭据 device=${device.deviceSerial}")
             val result = accountClient.getMqttCredentials(auth)
             if (result.isSuccess) {
                 val creds = result.getOrNull()!!
+                CloudLog.log("MQTT: 凭据成功 endpoint=${creds.endpoint} appName=${creds.appName} thingName=${creds.thingName}")
                 val subscriber = AnkerMqttSubscriber(
                     credentials = creds,
                     deviceSerial = device.deviceSerial,
@@ -213,6 +227,7 @@ class CloudSessionEngine(
                     sendInitialCommands(subscriber, auth, device)
                     receiveTelemetry(subscriber, auth, device)
                 } else {
+                    CloudLog.log("MQTT: 连接失败 ${connResult.exceptionOrNull()?.toString()}")
                     _snapshot.value = _snapshot.value.copy(
                         phase = CloudPhase.RECONNECTING,
                         failure = "MQTT连接失败: ${connResult.exceptionOrNull()?.toString() ?: "未知错误"}",
@@ -220,6 +235,7 @@ class CloudSessionEngine(
                     scheduleReconnect(device, auth)
                 }
             } else {
+                CloudLog.log("MQTT: 获取凭据失败 ${result.exceptionOrNull()?.toString()}")
                 _snapshot.value = _snapshot.value.copy(
                     phase = CloudPhase.FAILED,
                     failure = "获取MQTT凭据失败: ${result.exceptionOrNull()?.message}",
@@ -235,9 +251,9 @@ class CloudSessionEngine(
                 A2345Commands.buildReadAll(),
                 A2345Commands.buildThemeStatus(),
                 A2345Commands.buildRealtimeTrigger(),
-            ).forEach { frame ->
+            ).forEachIndexed { index, frame ->
                 val envelope = A2345Commands.buildCommandEnvelope(frame, auth.userID, device.deviceSerial)
-                CloudLog.log("MQTT: 发送命令 ${frame.size}B envelope=${envelope.size}B")
+                CloudLog.log("MQTT: 命令[$index] frame=${frame.size}B hex=${frame.joinToString(""){"%02x".format(it.toInt() and 0xFF)}} envelope=${envelope.size}B hex=${envelope.take(80).joinToString(""){"%02x".format(it.toInt() and 0xFF)}}")
                 subscriber.sendCommand(envelope)
             }
         }

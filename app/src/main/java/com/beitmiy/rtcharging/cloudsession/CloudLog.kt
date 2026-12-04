@@ -11,7 +11,7 @@ import java.util.Locale
 object CloudLog {
     private val buffer = StringBuilder()
     private val lock = Any()
-    private const val MAX_LINES = 50
+    private const val MAX_LINES = 100
 
     fun log(msg: String) {
         synchronized(lock) {
