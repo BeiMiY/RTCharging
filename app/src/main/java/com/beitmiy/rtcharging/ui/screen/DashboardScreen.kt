@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.beitmiy.rtcharging.cloudsession.CloudPhase
+import com.beitmiy.rtcharging.cloudsession.CloudSnapshot
 import com.beitmiy.rtcharging.session.DeviceInfo
 import com.beitmiy.rtcharging.session.Phase
 import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
@@ -43,6 +45,7 @@ import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
 @Composable
 fun DashboardScreen(vm: RTChargingViewModel) {
     val snapshot by vm.session.collectAsState()
+    val cloud by vm.cloudSession.collectAsState()
     val energy by vm.energySummary.collectAsState()
     val prefs by vm.prefs.collectAsState()
     val context = LocalContext.current
@@ -124,6 +127,49 @@ fun DashboardScreen(vm: RTChargingViewModel) {
 
         if (snapshot.telemetry != null) {
             item { TelemetryCard(snapshot.telemetry!!, snapshot.history) }
+        }
+
+        // Cloud telemetry card (A2345)
+        if (cloud.phase == CloudPhase.MONITORING || cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("A2345 云端遥测", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
+                        Text("云端状态: ${when (cloud.phase) {
+                            CloudPhase.MONITORING -> "监控中"
+                            CloudPhase.WAITING_FOR_TELEMETRY -> "等待遥测…"
+                            else -> "未知"
+                        }}", style = MaterialTheme.typography.bodySmall)
+                        if (cloud.totalPower > 0) {
+                            Spacer(Modifier.height(8.dp))
+                            Text("总功率: %.1f W".format(cloud.totalPower), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (cloud.telemetry.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            cloud.telemetry.forEach { port ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(port.port, fontWeight = FontWeight.Bold)
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text("%.1f V · %.2f A".format(port.voltage, port.current), style = MaterialTheme.typography.bodySmall)
+                                        Text("%.1f W".format(port.power), fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        } else if (cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY) {
+                            Spacer(Modifier.height(8.dp))
+                            Text("等待设备上报遥测数据…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
         }
 
         item {

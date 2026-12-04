@@ -243,7 +243,9 @@ class CloudSessionEngine(
     private fun receiveTelemetry(subscriber: AnkerMqttSubscriber, auth: AnkerAuthentication, device: BoundDevice) {
         scope.launch {
             subscriber.receiveLoop { payload ->
+                CloudLog.log("MQTT: 收到消息 ${payload.size}B")
                 val frames = AnkerPayloadDecoder.decode(payload)
+                CloudLog.log("MQTT: 解码到 ${frames.size} 个帧")
                 for (frame in frames) {
                     handleCompleteFrame(frame, auth, device)
                 }
