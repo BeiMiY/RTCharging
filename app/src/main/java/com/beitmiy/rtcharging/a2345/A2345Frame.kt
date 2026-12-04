@@ -79,28 +79,30 @@ object A2345FrameCodec {
     }
 
     fun encode(messageType: Int, fields: List<Tlv>, increment: Byte? = null): ByteArray {
-        val out = ByteArrayOutputStream()
-        out.write(HEADER)
+        val body = java.io.ByteArrayOutputStream()
+        // Write each byte individually to avoid write(byte[]) overload resolution issues
+        body.write(0xFF.toInt() and 0xFF)
+        body.write(0x09)
         // placeholder length (will be fixed)
-        out.write(0)
-        out.write(0)
-        out.write(PROTOCOL_VERSION)
-        out.write(0x00) // speaker = app
-        out.write(0x0F) // group = session
-        out.write((messageType shr 8) and 0xFF)
-        out.write(messageType and 0xFF)
-        increment?.let { out.write(it.toInt() and 0xFF) }
+        body.write(0)
+        body.write(0)
+        body.write(PROTOCOL_VERSION)
+        body.write(0x00) // speaker = app
+        body.write(0x0F) // group = session
+        body.write((messageType shr 8) and 0xFF)
+        body.write(messageType and 0xFF)
+        increment?.let { body.write(it.toInt() and 0xFF) }
         for (f in fields) {
-            out.write(f.id.toInt() and 0xFF)
-            out.write(f.raw.size and 0xFF)
-            out.write(f.raw)
+            body.write(f.id.toInt() and 0xFF)
+            body.write(f.raw.size and 0xFF)
+            body.write(f.raw)
         }
-        val body = out.toByteArray()
-        val length = body.size + 1 // + checksum
-        body[2] = (length and 0xFF).toByte()
-        body[3] = ((length shr 8) and 0xFF).toByte()
-        val checksum = checksum(body)
-        return body + byteArrayOf(checksum)
+        val bodyBytes = body.toByteArray()
+        val length = bodyBytes.size + 1 // + checksum
+        bodyBytes[2] = (length and 0xFF).toByte()
+        bodyBytes[3] = ((length shr 8) and 0xFF).toByte()
+        val checksum = checksum(bodyBytes)
+        return bodyBytes + byteArrayOf(checksum)
     }
 }
 

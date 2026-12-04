@@ -59,6 +59,7 @@ object A2345Commands {
         frame: ByteArray,
         accountId: String,
         deviceSerial: String,
+        certificateId: String = "",
         productCode: String = "A2345",
     ): ByteArray {
         val dataB64 = Base64.encodeToString(frame, Base64.NO_WRAP)
@@ -68,8 +69,9 @@ object A2345Commands {
             append(",\"device_sn\":\"$deviceSerial\"")
             append("}")
         }
+        val clientId = if (certificateId.isNotEmpty()) "android-anker_power-$accountId-$certificateId" else "android-anker_power-$accountId"
         val outerJson = buildString {
-            append("{\"head\":{\"client_id\":\"android-anker_power-$accountId\",")
+            append("{\"head\":{\"client_id\":\"$clientId\",")
             append("\"cmd\":17,\"cmd_status\":2,\"device_pn\":\"$productCode\",")
             append("\"device_sn\":\"$deviceSerial\",\"msg_seq\":1,\"seed\":1,")
             append("\"sess_id\":\"1234-5678\",\"sign_code\":1,")

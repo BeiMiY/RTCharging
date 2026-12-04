@@ -224,7 +224,7 @@ class CloudSessionEngine(
                 if (connResult.isSuccess) {
                     mqtt = subscriber
                     _snapshot.value = _snapshot.value.copy(phase = CloudPhase.WAITING_FOR_TELEMETRY)
-                    sendInitialCommands(subscriber, auth, device)
+                    sendInitialCommands(subscriber, auth, device, creds)
                     receiveTelemetry(subscriber, auth, device)
                 } else {
                     CloudLog.log("MQTT: 连接失败 ${connResult.exceptionOrNull()?.toString()}")
@@ -244,7 +244,7 @@ class CloudSessionEngine(
         }
     }
 
-    private fun sendInitialCommands(subscriber: AnkerMqttSubscriber, auth: AnkerAuthentication, device: BoundDevice) {
+    private fun sendInitialCommands(subscriber: AnkerMqttSubscriber, auth: AnkerAuthentication, device: BoundDevice, certs: MqttCredentials) {
         scope.launch {
             CloudLog.log("MQTT: 发送初始命令 device=${device.deviceSerial}")
             listOf(
@@ -252,7 +252,7 @@ class CloudSessionEngine(
                 A2345Commands.buildThemeStatus(),
                 A2345Commands.buildRealtimeTrigger(),
             ).forEachIndexed { index, frame ->
-                val envelope = A2345Commands.buildCommandEnvelope(frame, auth.userID, device.deviceSerial)
+                val envelope = A2345Commands.buildCommandEnvelope(frame, auth.userID, device.deviceSerial, certs.certificateID)
                 CloudLog.log("MQTT: 命令[$index] frame=${frame.size}B hex=${frame.joinToString(""){"%02x".format(it.toInt() and 0xFF)}} envelope=${envelope.size}B hex=${envelope.take(80).joinToString(""){"%02x".format(it.toInt() and 0xFF)}}")
                 subscriber.sendCommand(envelope)
             }
