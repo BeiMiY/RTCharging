@@ -70,7 +70,7 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // BLE session
-    fun scan() = sessionManager.scan()
+    fun scan() = try { sessionManager.scan() } catch (e: Exception) { android.util.Log.e("RTCharging", "scan failed", e) }
     fun connect(device: DeviceInfo) = sessionManager.connect(device)
     fun disconnect() = sessionManager.disconnect()
     fun reconnect() = sessionManager.reconnect()
@@ -102,7 +102,11 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
 
     fun fetchReport(range: EnergyRange) {
         viewModelScope.launch {
-            _report.value = energyService.report(range)
+            try {
+                _report.value = energyService.report(range)
+            } catch (e: Exception) {
+                android.util.Log.e("RTCharging", "fetchReport failed", e)
+            }
         }
     }
 
