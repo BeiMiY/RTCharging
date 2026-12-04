@@ -166,7 +166,7 @@ object MqttCodec {
         if (qos > 0) {
             packetId = (dis.readUnsignedByte() shl 8) or dis.readUnsignedByte()
         }
-        val payloadOffset = dis.read()
+        val payloadOffset = 2 + topicLen + (if (qos > 0) 2 else 0)
         val payload = body.copyOfRange(payloadOffset, body.size)
         return Triple(topic, payload, packetId)
     }
