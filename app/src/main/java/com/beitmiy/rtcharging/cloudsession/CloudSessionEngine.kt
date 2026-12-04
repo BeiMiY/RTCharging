@@ -230,11 +230,13 @@ class CloudSessionEngine(
 
     private fun sendInitialCommands(subscriber: AnkerMqttSubscriber, auth: AnkerAuthentication, device: BoundDevice) {
         scope.launch {
+            CloudLog.log("MQTT: 发送初始命令 device=${device.deviceSerial}")
             listOf(
                 A2345Commands.buildReadAll(),
                 A2345Commands.buildRealtimeTrigger(),
             ).forEach { frame ->
                 val envelope = A2345Commands.buildCommandEnvelope(frame, auth.userID, device.deviceSerial)
+                CloudLog.log("MQTT: 发送命令 ${frame.size}B envelope=${envelope.size}B")
                 subscriber.sendCommand(envelope)
             }
         }
