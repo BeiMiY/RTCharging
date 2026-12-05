@@ -263,8 +263,11 @@ private fun PortPowerRow(port: com.beitmiy.rtcharging.session.PortState) {
         }
         Column(horizontalAlignment = Alignment.End) {
             if (isActive) {
-                Text("%.2f".format(port.power), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("W", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outlineVariant)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("%.2f".format(port.power), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(2.dp))
+                    Text("W", fontSize = 14.sp, color = MaterialTheme.colorScheme.outlineVariant)
+                }
             } else {
                 Text("— W", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -350,8 +353,11 @@ private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPor
         }
         Column(horizontalAlignment = Alignment.End) {
             if (isActive) {
-                Text("%.2f".format(port.power), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("W", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outlineVariant)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("%.2f".format(port.power), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(2.dp))
+                    Text("W", fontSize = 14.sp, color = MaterialTheme.colorScheme.outlineVariant)
+                }
             } else {
                 Text("— W", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outlineVariant)
             }
