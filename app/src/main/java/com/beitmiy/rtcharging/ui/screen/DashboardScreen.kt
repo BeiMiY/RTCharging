@@ -117,6 +117,47 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             }
         }
 
+        // ---- 端口状态条（C1 C2 C3 C4 A1 A2 小圆点）----
+        item {
+            val blePorts = snapshot.telemetry?.ports ?: emptyList()
+            val cloudPorts = if (cloud.phase == CloudPhase.MONITORING) cloud.telemetry else emptyList()
+            val allPortNames = listOf("C1", "C2", "C3", "C4", "A1", "A2")
+            val activeNames = mutableSetOf<String>()
+            blePorts.forEach { if (it.statusCode != 0) activeNames.add(it.port) }
+            cloudPorts.forEach { if (it.statusCode != 0) activeNames.add(it.port) }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    allPortNames.forEach { name ->
+                        val isActive = name in activeNames
+                        val dotColor = if (isActive) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant
+                        val textColor = if (isActive) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.foundation.Canvas(Modifier.size(10.dp)) {
+                                drawCircle(color = dotColor, radius = 5.dp.toPx())
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = textColor,
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // ---- 2. 端口实时功率卡片 ----
         if (snapshot.telemetry != null) {
             item {
