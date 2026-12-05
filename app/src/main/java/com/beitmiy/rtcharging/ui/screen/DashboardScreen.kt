@@ -276,6 +276,16 @@ private fun PortPowerRow(port: com.beitmiy.rtcharging.session.PortState) {
 @Composable
 private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPortState) {
     val isActive = port.statusCode != 0
+    val cableLabel = port.cableCode?.let { code ->
+        when (code) {
+            0 -> "3A 线"; 1 -> "5A 线"; 2 -> "EPR 线"; 3 -> "华为线"; 4 -> "小米线"; else -> null
+        }
+    }
+    val fastChargeLabel = port.fastChargeCode?.let { code ->
+        when (code) {
+            1 -> "SCP"; 2 -> "澎湃秒充"; else -> null
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -283,10 +293,18 @@ private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPor
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            val params = if (isActive) {
-                "%.2f V · %.2f A · %.2f W".format(port.voltage, port.current, port.power)
-            } else {
-                "未输出"
+            val params = buildString {
+                if (isActive) {
+                    append("%.2f V · %.2f A · %.2f W".format(port.voltage, port.current, port.power))
+                } else {
+                    append("未输出")
+                }
+                if (cableLabel != null) {
+                    append(" · $cableLabel")
+                }
+                if (fastChargeLabel != null) {
+                    append(" · $fastChargeLabel")
+                }
             }
             Text(
                 params,

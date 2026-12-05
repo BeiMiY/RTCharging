@@ -42,6 +42,8 @@ data class CloudPortState(
     val voltage: Double,
     val current: Double,
     val power: Double,
+    val cableCode: Int? = null,
+    val fastChargeCode: Int? = null,
 )
 
 /** The immutable snapshot published to the UI. */
@@ -293,15 +295,19 @@ class CloudSessionEngine(
         for (i in 0 until 6) {
             val reading = tel.ports[i]
             if (reading != null && reading.isActive) {
+                // Windows 版用 V × I 实时计算功率，不用固件上报的 centiwatts
+                val realPower = reading.voltage * reading.current
                 ports.add(CloudPortState(
                     port = com.beitmiy.rtcharging.a2345.A2345Messages.portLabel(i),
                     statusCode = reading.status,
                     voltage = reading.voltage,
                     current = reading.current,
-                    power = reading.power,
+                    power = realPower,
+                    cableCode = reading.cable,
+                    fastChargeCode = reading.fastCharge,
                 ))
-                totalPower += reading.power
-                perPortWatts[i] = reading.power
+                totalPower += realPower
+                perPortWatts[i] = realPower
                 perPortV[i] = reading.voltage
                 perPortI[i] = reading.current
             } else {
