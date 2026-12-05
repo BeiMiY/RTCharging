@@ -275,31 +275,30 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         val primaryColor = MaterialTheme.colorScheme.primary
                         val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            // Y 轴刻度标签
-                            Column(
-                                modifier = Modifier.width(36.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                listOf("%.0f".format(effectiveMax), "%.0f".format(effectiveMax * 0.75),
-                                    "%.0f".format(effectiveMax * 0.5), "%.0f".format(effectiveMax * 0.25), "0").forEach {
-                                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
                             Canvas(modifier = Modifier.weight(1f).height(160.dp)) {
-                                val leftPad = 0f
-                                val bottomPad = 0f
-                                val plotW = size.width - leftPad
-                                val plotH = size.height - bottomPad
+                                val plotW = size.width
+                                val plotH = size.height
                                 // 横向网格线
                                 listOf(0.0, 0.25, 0.5, 0.75, 1.0).forEach { t ->
                                     val y = (plotH - (t * plotH)).toFloat()
-                                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                                    drawLine(gridColor, Offset(0f, y), Offset(plotW, y), strokeWidth = 1.dp.toPx())
                                 }
                                 // 纵向网格线（首尾）
                                 listOf(0, allValues.size - 1).forEach { i ->
                                     val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
                                     drawLine(gridColor, Offset(x, 0f), Offset(x, plotH), strokeWidth = 1.dp.toPx())
                                 }
+                                // 曲线下方渐变面积填充
+                                val fillPath = Path()
+                                allValues.forEachIndexed { i, v ->
+                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                    val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                    if (i == 0) fillPath.moveTo(x, y) else fillPath.lineTo(x, y)
+                                }
+                                fillPath.lineTo(plotW, plotH)
+                                fillPath.lineTo(0f, plotH)
+                                fillPath.close()
+                                drawPath(fillPath, primaryColor.copy(alpha = 0.15f))
                                 // 数据曲线
                                 val path = Path()
                                 allValues.forEachIndexed { i, v ->
@@ -308,6 +307,16 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                                 }
                                 drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
+                            }
+                            // Y 轴刻度标签（右侧）
+                            Column(
+                                modifier = Modifier.width(36.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                listOf("%.0f".format(effectiveMax), "%.0f".format(effectiveMax * 0.75),
+                                    "%.0f".format(effectiveMax * 0.5), "%.0f".format(effectiveMax * 0.25), "0").forEach {
+                                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     } else {
