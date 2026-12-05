@@ -1,6 +1,7 @@
 package com.beitmiy.rtcharging.ui.screen
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +34,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
@@ -40,7 +46,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.PaddingValues
 import com.beitmiy.rtcharging.cloudsession.CloudPhase
+import com.beitmiy.rtcharging.prefs.Preferences
 import com.beitmiy.rtcharging.session.DeviceInfo
 import com.beitmiy.rtcharging.session.Phase
 import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
@@ -49,6 +57,7 @@ import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
 fun DashboardScreen(vm: RTChargingViewModel) {
     val snapshot by vm.session.collectAsState()
     val cloud by vm.cloudSession.collectAsState()
+    val prefs by vm.prefs.collectAsState()
     val context = LocalContext.current
     val blePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -196,34 +205,87 @@ fun DashboardScreen(vm: RTChargingViewModel) {
 
         // ---- 3. 功率曲线图 ----
         item {
+            val bleHistory = if (snapshot.telemetry != null) snapshot.history else emptyList()
+            val cloudHistory = if (cloud.phase == CloudPhase.MONITORING) cloud.history else emptyList()
+            val allValues = bleHistory.map { it.total } + cloudHistory
+            val hasData = allValues.isNotEmpty()
+            val observedPeak = if (hasData) allValues.max().coerceAtLeast(1.0) else 1.0
+            val scalePreference = prefs.a2687PowerChartMaximum
+            val effectiveMax: Double = if (scalePreference == 0) {
+                // 自动量程：选最小覆盖值
+                listOf(50.0, 100.0, 160.0).first { it >= observedPeak }?.coerceAtLeast(50.0) ?: 50.0
+            } else {
+                // 手动量程：超过自动提升
+                val pref = scalePreference.toDouble()
+                if (observedPeak > pref) {
+                    listOf(50.0, 100.0, 160.0).first { it >= observedPeak }?.coerceAtLeast(pref) ?: pref
+                } else pref
+            }
             Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("功率时间线", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    val bleHistory = if (snapshot.telemetry != null) snapshot.history else emptyList()
-                    val cloudHistory = if (cloud.phase == CloudPhase.MONITORING) cloud.history else emptyList()
-                    val hasData = bleHistory.isNotEmpty() || cloudHistory.isNotEmpty()
-                    if (hasData) {
-                        val allValues = bleHistory.map { it.total } + cloudHistory
-                        if (allValues.size > 1) {
-                            val maxPower = allValues.max().coerceAtLeast(1.0)
-                            val primaryColor = MaterialTheme.colorScheme.primary
-                            val w = 280.dp
-                            val h = 160.dp
-                            Canvas(modifier = Modifier.size(w, h)) {
-                                val path = Path()
-                                allValues.forEachIndexed { i, v ->
-                                    val x = (i.toFloat() / (allValues.size - 1)) * size.width
-                                    val y = size.height - (v / maxPower).toFloat() * size.height
-                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                                }
-                                drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("功率时间线", style = MaterialTheme.typography.titleMedium)
+                        // 量程选择
+                        var scaleExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(
+                                onClick = { scaleExpanded = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                            Text(
+                                if (scalePreference == 0) "自动 · ${"%.0f".format(effectiveMax)} W"
+                                    else "${"%.0f".format(effectiveMax)} W",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = scaleExpanded,
+                            onDismissRequest = { scaleExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("自动量程") },
+                                onClick = {
+                                    scaleExpanded = false
+                                    vm.setPrefs(prefs.copy(a2687PowerChartMaximum = 0))
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("───") },
+                                onClick = { scaleExpanded = false },
+                            )
+                            val options = listOf(50, 100, 160)
+                            options.forEach { v ->
+                                DropdownMenuItem(
+                                    text = { Text("${v} W") },
+                                    onClick = {
+                                        scaleExpanded = false
+                                        vm.setPrefs(prefs.copy(a2687PowerChartMaximum = v))
+                                    },
+                                )
                             }
-                        } else {
-                            Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (hasData && allValues.size > 1) {
+                        val primaryColor = MaterialTheme.colorScheme.primary
+                        val w = 280.dp
+                        val h = 160.dp
+                        Canvas(modifier = Modifier.size(w, h)) {
+                            val path = Path()
+                            allValues.forEachIndexed { i, v ->
+                                val x = (i.toFloat() / (allValues.size - 1)) * size.width
+                                val y = size.height - (v / effectiveMax).toFloat() * size.height
+                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
                         }
                     } else {
                         Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
+                    }
                     }
                 }
             }
