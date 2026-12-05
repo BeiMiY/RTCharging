@@ -151,7 +151,7 @@ private fun EnergyRange.label(): String = when (this) {
 
 @Composable
 private fun EnergySummaryCard(r: EnergyReport) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text("里程总览", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
@@ -179,7 +179,7 @@ private fun MetricItem(label: String, value: String) {
 
 @Composable
 private fun EnergyChartCard(r: EnergyReport) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text("能耗趋势", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
@@ -208,7 +208,7 @@ private fun EnergyChartCard(r: EnergyReport) {
 
 @Composable
 private fun SessionLedgerCard(sessions: List<com.beitmiy.rtcharging.energy.EnergyRecord>) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text("连接旅程记录", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))

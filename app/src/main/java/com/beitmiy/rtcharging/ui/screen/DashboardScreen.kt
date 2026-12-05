@@ -159,7 +159,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
         // ---- 2. 端口实时功率卡片 ----
         if (snapshot.telemetry != null) {
             item {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text("端口实时功率", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(8.dp))
@@ -175,9 +175,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
         // ---- 云端端口（A2345） ----
         if (cloud.phase == CloudPhase.MONITORING || cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(28.dp),
                 ) {
                     Column(Modifier.padding(16.dp)) {
@@ -198,7 +196,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
 
         // ---- 3. 功率曲线图 ----
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     Text("功率时间线", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))

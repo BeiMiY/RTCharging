@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -71,7 +72,7 @@ fun AboutScreen(vm: RTChargingViewModel) {
     ) {
         Text("关于", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("RTCharging", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Anker Prime 充电伴侣", style = MaterialTheme.typography.bodySmall)
@@ -80,13 +81,13 @@ fun AboutScreen(vm: RTChargingViewModel) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("当前版本: ", style = MaterialTheme.typography.bodyMedium)
-                    Text("0.8.1 (versionCode 57)", fontWeight = FontWeight.Bold)
+                    Text("0.8.2 (versionCode 58)", fontWeight = FontWeight.Bold)
                 }
                 Text("支持 A2687 (160W BLE) + A2345 (250W 云端)", style = MaterialTheme.typography.bodySmall)
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("更新检查", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -140,7 +141,7 @@ fun AboutScreen(vm: RTChargingViewModel) {
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("开源与链接", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -184,7 +185,7 @@ private suspend fun checkForUpdates(callback: (UpdateInfo) -> Unit) {
             val notes = json.optString("body", "")
             val htmlUrl = json.optString("html_url", "")
             // Compare tag (e.g. "v0.2.6") with current versionName ("0.2.6")
-            val currentVersion = "0.8.1"
+            val currentVersion = "0.8.2"
             val latestTagClean = tag.removePrefix("v")
             val isUpdateAvailable = latestTagClean.isNotEmpty() && latestTagClean != currentVersion
             callback(UpdateInfo(isUpdateAvailable, tag, notes, htmlUrl))
