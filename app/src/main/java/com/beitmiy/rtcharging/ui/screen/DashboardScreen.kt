@@ -274,8 +274,9 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                     if (hasData && allValues.size > 1) {
                         val primaryColor = MaterialTheme.colorScheme.primary
                         val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            Canvas(modifier = Modifier.weight(1f).height(160.dp)) {
+                        // 图表区：Canvas 占满宽度，Y 轴标签在右侧
+                        Box(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
                                 val plotW = size.width
                                 val plotH = size.height
                                 // 横向网格线
@@ -308,13 +309,19 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                 }
                                 drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
                             }
-                            // Y 轴刻度标签（右侧）
+                            // Y 轴刻度标签（右侧覆盖在 Canvas 上）
                             Column(
-                                modifier = Modifier.width(36.dp),
+                                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
                                 verticalArrangement = Arrangement.SpaceBetween,
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                listOf("%.0f".format(effectiveMax), "%.0f".format(effectiveMax * 0.75),
-                                    "%.0f".format(effectiveMax * 0.5), "%.0f".format(effectiveMax * 0.25), "0").forEach {
+                                listOf(
+                                    "%.0f".format(effectiveMax),
+                                    "%.0f".format(effectiveMax * 0.75),
+                                    "%.0f".format(effectiveMax * 0.5),
+                                    "%.0f".format(effectiveMax * 0.25),
+                                    "0",
+                                ).forEach {
                                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
