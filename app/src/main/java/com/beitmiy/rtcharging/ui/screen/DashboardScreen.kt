@@ -66,6 +66,11 @@ fun DashboardScreen(vm: RTChargingViewModel) {
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // ---- 软件标题 ----
+        item {
+            Text("RTCharging", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        }
+
         // ---- 1. 顶部：型号 + 总功率读数 ----
         item {
             val totalPower = if (snapshot.telemetry != null && snapshot.telemetry!!.ports.isNotEmpty()) {
@@ -102,16 +107,9 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.height(8.dp))
-                    // 扫描/连接按钮
+                    // 连接/断开按钮
                     Row {
                         val phase = snapshot.phase
-                        if (phase == Phase.IDLE || phase == Phase.SCANNING) {
-                            OutlinedButton(onClick = { requestBlePermissionsAndScan() }) {
-                                Icon(Icons.Filled.Search, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
-                                Text("扫描充电器")
-                            }
-                        }
                         if (phase == Phase.POLLING) {
                             OutlinedButton(onClick = { vm.disconnect() }) { Text("断开连接") }
                         }
