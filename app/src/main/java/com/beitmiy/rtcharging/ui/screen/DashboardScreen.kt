@@ -92,7 +92,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(28.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -128,7 +128,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             cloudPorts.forEach { if (it.statusCode != 0) activeNames.add(it.port) }
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 Row(
@@ -181,7 +181,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(28.dp),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text("A2345 端口实时功率", style = MaterialTheme.typography.titleMedium)
