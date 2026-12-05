@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -272,16 +273,42 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                     Spacer(Modifier.height(8.dp))
                     if (hasData && allValues.size > 1) {
                         val primaryColor = MaterialTheme.colorScheme.primary
-                        val w = 280.dp
-                        val h = 160.dp
-                        Canvas(modifier = Modifier.size(w, h)) {
-                            val path = Path()
-                            allValues.forEachIndexed { i, v ->
-                                val x = (i.toFloat() / (allValues.size - 1)) * size.width
-                                val y = size.height - (v / effectiveMax).toFloat() * size.height
-                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            // Y 轴刻度标签
+                            Column(
+                                modifier = Modifier.width(36.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                listOf("%.0f".format(effectiveMax), "%.0f".format(effectiveMax * 0.75),
+                                    "%.0f".format(effectiveMax * 0.5), "%.0f".format(effectiveMax * 0.25), "0").forEach {
+                                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
-                            drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
+                            Canvas(modifier = Modifier.weight(1f).height(160.dp)) {
+                                val leftPad = 0f
+                                val bottomPad = 0f
+                                val plotW = size.width - leftPad
+                                val plotH = size.height - bottomPad
+                                // 横向网格线
+                                listOf(0.0, 0.25, 0.5, 0.75, 1.0).forEach { t ->
+                                    val y = (plotH - (t * plotH)).toFloat()
+                                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                                }
+                                // 纵向网格线（首尾）
+                                listOf(0, allValues.size - 1).forEach { i ->
+                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                    drawLine(gridColor, Offset(x, 0f), Offset(x, plotH), strokeWidth = 1.dp.toPx())
+                                }
+                                // 数据曲线
+                                val path = Path()
+                                allValues.forEachIndexed { i, v ->
+                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                    val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
+                            }
                         }
                     } else {
                         Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
