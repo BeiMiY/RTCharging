@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -165,9 +166,9 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                     Column(Modifier.padding(16.dp)) {
                         Text("端口实时功率", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(8.dp))
-                        snapshot.telemetry!!.ports.forEach { port ->
+                        snapshot.telemetry!!.ports.forEachIndexed { index, port ->
+                            if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                             PortPowerRow(port)
-                            Spacer(Modifier.height(8.dp))
                         }
                     }
                 }
@@ -188,9 +189,9 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         if (cloud.telemetry.isEmpty()) {
                             Text("等待设备上报遥测数据…", style = MaterialTheme.typography.bodySmall)
                         } else {
-                            cloud.telemetry.forEach { port ->
+                            cloud.telemetry.forEachIndexed { index, port ->
+                                if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                                 CloudPortPowerRow(port)
-                                Spacer(Modifier.height(8.dp))
                             }
                         }
                     }
@@ -237,34 +238,74 @@ fun DashboardScreen(vm: RTChargingViewModel) {
 
 @Composable
 private fun PortPowerRow(port: com.beitmiy.rtcharging.session.PortState) {
+    val isActive = port.statusCode != 0
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(port.port, fontWeight = FontWeight.Bold)
-            if (port.cableLabel != null) Text(port.cableLabel!!, style = MaterialTheme.typography.bodySmall)
-            if (port.profileLabel != null) Text(port.profileLabel!!, style = MaterialTheme.typography.bodySmall)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            val params = buildString {
+                if (isActive) {
+                    append("%.2f V · %.2f A · %.2f W".format(port.voltage, port.current, port.power))
+                } else {
+                    append("未输出")
+                }
+                if (port.cableLabel != null) {
+                    append(" · ${port.cableLabel}")
+                }
+                if (port.profileLabel != null) {
+                    append(" · ${port.profileLabel}")
+                }
+            }
+            Text(
+                params,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isActive) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.outlineVariant,
+            )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("%.1f W".format(port.power), fontWeight = FontWeight.Bold)
-            Text("%.1f V · %.2f A".format(port.voltage, port.current), style = MaterialTheme.typography.bodySmall)
+            if (isActive) {
+                Text("%.2f".format(port.power), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("W", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outlineVariant)
+            } else {
+                Text("— W", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outlineVariant)
+            }
         }
     }
 }
 
 @Composable
 private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPortState) {
+    val isActive = port.statusCode != 0
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(port.port, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            val params = if (isActive) {
+                "%.2f V · %.2f A · %.2f W".format(port.voltage, port.current, port.power)
+            } else {
+                "未输出"
+            }
+            Text(
+                params,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isActive) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.outlineVariant,
+            )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("%.1f W".format(port.power), fontWeight = FontWeight.Bold)
-            Text("%.1f V · %.2f A".format(port.voltage, port.current), style = MaterialTheme.typography.bodySmall)
+            if (isActive) {
+                Text("%.2f".format(port.power), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("W", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outlineVariant)
+            } else {
+                Text("— W", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outlineVariant)
+            }
         }
     }
 }
