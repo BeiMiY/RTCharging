@@ -213,12 +213,12 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             val scalePreference = prefs.a2687PowerChartMaximum
             val effectiveMax: Double = if (scalePreference == 0) {
                 // 自动量程：选最小覆盖值
-                listOf(50.0, 100.0, 160.0).first { it >= observedPeak }?.coerceAtLeast(50.0) ?: 50.0
+                listOf(50.0, 100.0, 150.0, 200.0, 250.0).first { it >= observedPeak }?.coerceAtLeast(50.0) ?: 50.0
             } else {
                 // 手动量程：超过自动提升
                 val pref = scalePreference.toDouble()
                 if (observedPeak > pref) {
-                    listOf(50.0, 100.0, 160.0).first { it >= observedPeak }?.coerceAtLeast(pref) ?: pref
+                    listOf(50.0, 100.0, 150.0, 200.0, 250.0).first { it >= observedPeak }?.coerceAtLeast(pref) ?: pref
                 } else pref
             }
             Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
@@ -257,7 +257,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                 text = { Text("───") },
                                 onClick = { scaleExpanded = false },
                             )
-                            val options = listOf(50, 100, 160)
+                            val options = listOf(50, 100, 150, 200, 250)
                             options.forEach { v ->
                                 DropdownMenuItem(
                                     text = { Text("${v} W") },
