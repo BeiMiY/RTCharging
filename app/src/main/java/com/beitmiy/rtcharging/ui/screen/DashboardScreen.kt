@@ -298,7 +298,7 @@ private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPor
                 Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 if (isActive && fastChargeName != null) {
                     Spacer(Modifier.width(6.dp))
-                    val chipText = "${fastChargeName} ${"%.0f".format(port.power)}W"
+                    val chipText = "${fastChargeName} ${"%.0f".format(port.reportedPower)}W"
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,

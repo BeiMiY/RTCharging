@@ -41,7 +41,8 @@ data class CloudPortState(
     val statusCode: Int,
     val voltage: Double,
     val current: Double,
-    val power: Double,
+    val power: Double,           // V × I 实时功率
+    val reportedPower: Double,    // 固件上报功率（协议标签用）
     val cableCode: Int? = null,
     val fastChargeCode: Int? = null,
 )
@@ -303,6 +304,7 @@ class CloudSessionEngine(
                     voltage = reading.voltage,
                     current = reading.current,
                     power = realPower,
+                    reportedPower = reading.power,
                     cableCode = reading.cable,
                     fastChargeCode = reading.fastCharge,
                 ))
@@ -314,7 +316,7 @@ class CloudSessionEngine(
                 ports.add(CloudPortState(
                     port = com.beitmiy.rtcharging.a2345.A2345Messages.portLabel(i),
                     statusCode = 0,
-                    voltage = 0.0, current = 0.0, power = 0.0,
+                    voltage = 0.0, current = 0.0, power = 0.0, reportedPower = 0.0,
                 ))
             }
         }
