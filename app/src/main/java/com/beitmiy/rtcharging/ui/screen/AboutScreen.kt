@@ -71,7 +71,7 @@ fun AboutScreen(vm: RTChargingViewModel) {
     ) {
         Text("关于", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("RTCharging", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Anker Prime 充电伴侣", style = MaterialTheme.typography.bodySmall)
@@ -80,13 +80,13 @@ fun AboutScreen(vm: RTChargingViewModel) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("当前版本: ", style = MaterialTheme.typography.bodyMedium)
-                    Text("0.7.6 (versionCode 52)", fontWeight = FontWeight.Bold)
+                    Text("0.7.7 (versionCode 53)", fontWeight = FontWeight.Bold)
                 }
                 Text("支持 A2687 (160W BLE) + A2345 (250W 云端)", style = MaterialTheme.typography.bodySmall)
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("更新检查", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -140,7 +140,7 @@ fun AboutScreen(vm: RTChargingViewModel) {
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("开源与链接", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -184,7 +184,7 @@ private suspend fun checkForUpdates(callback: (UpdateInfo) -> Unit) {
             val notes = json.optString("body", "")
             val htmlUrl = json.optString("html_url", "")
             // Compare tag (e.g. "v0.2.6") with current versionName ("0.2.6")
-            val currentVersion = "0.7.6"
+            val currentVersion = "0.7.7"
             val latestTagClean = tag.removePrefix("v")
             val isUpdateAvailable = latestTagClean.isNotEmpty() && latestTagClean != currentVersion
             callback(UpdateInfo(isUpdateAvailable, tag, notes, htmlUrl))

@@ -79,7 +79,7 @@ fun DevicesScreen(vm: RTChargingViewModel) {
 
         if (snapshot.nearby.isEmpty() && snapshot.phase != com.beitmiy.rtcharging.session.Phase.SCANNING) {
             item {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Filled.Bluetooth, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(8.dp))
@@ -99,7 +99,7 @@ fun DevicesScreen(vm: RTChargingViewModel) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text("已连接", style = MaterialTheme.typography.titleMedium)
@@ -121,7 +121,7 @@ fun DevicesScreen(vm: RTChargingViewModel) {
 private fun DeviceCard(device: DeviceInfo, isConnected: Boolean, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         onClick = onClick,
     ) {
         Row(
