@@ -1,5 +1,6 @@
 package com.beitmiy.rtcharging.ui.screen
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,11 +33,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beitmiy.rtcharging.cloudsession.CloudPhase
-import com.beitmiy.rtcharging.cloudsession.CloudSnapshot
 import com.beitmiy.rtcharging.session.DeviceInfo
 import com.beitmiy.rtcharging.session.Phase
 import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
@@ -46,8 +47,6 @@ import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
 fun DashboardScreen(vm: RTChargingViewModel) {
     val snapshot by vm.session.collectAsState()
     val cloud by vm.cloudSession.collectAsState()
-    val energy by vm.energySummary.collectAsState()
-    val prefs by vm.prefs.collectAsState()
     val context = LocalContext.current
     val blePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -67,40 +66,45 @@ fun DashboardScreen(vm: RTChargingViewModel) {
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // ---- 1. 顶部：型号 + 总功率读数 ----
         item {
-            Text("RTCharging", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Anker Prime 充电伴侣", style = MaterialTheme.typography.bodySmall)
-        }
+            val totalPower = if (snapshot.telemetry != null && snapshot.telemetry!!.ports.isNotEmpty()) {
+                snapshot.telemetry!!.ports.sumOf { it.power }
+            } else if (cloud.phase == CloudPhase.MONITORING) {
+                cloud.totalPower
+            } else 0.0
+            val activePorts = if (snapshot.telemetry != null) {
+                snapshot.telemetry!!.ports.count { it.statusCode != 0 }
+            } else if (cloud.phase == CloudPhase.MONITORING) {
+                cloud.telemetry.count { it.statusCode != 0 }
+            } else 0
+            val portCount = if (snapshot.telemetry != null) snapshot.telemetry!!.ports.size
+                else if (cloud.phase == CloudPhase.MONITORING) cloud.telemetry.size else 0
+            val isCloud = cloud.phase == CloudPhase.MONITORING || cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY
+            val model = if (isCloud) "A2345 (250W)" else "A2687 (160W)"
 
-        item {
-            val phase = snapshot.phase
-            val statusText = when (phase) {
-                Phase.IDLE -> "空闲"
-                Phase.SCANNING -> "扫描中…"
-                Phase.CONNECTING -> "连接中…"
-                Phase.HANDSHAKE -> "握手中…"
-                Phase.POLLING -> "监控中"
-                Phase.RECONNECTING -> "重连中…"
-                Phase.FAILED -> "失败"
-            }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("会话状态", style = MaterialTheme.typography.titleSmall)
+                    Text(model, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "$activePorts / $portCount 端口在充电 · $totalPower W",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     Spacer(Modifier.height(8.dp))
-                    val dotColor = if (phase == Phase.POLLING) MaterialTheme.colorScheme.primary
-                        else if (phase == Phase.FAILED) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    Text(statusText, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = dotColor)
-                    snapshot.lastError?.let { err ->
-                        Spacer(Modifier.height(4.dp))
-                        Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "%.1f W".format(totalPower),
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    // 扫描/连接按钮
+                    Row {
+                        val phase = snapshot.phase
                         if (phase == Phase.IDLE || phase == Phase.SCANNING) {
                             OutlinedButton(onClick = { requestBlePermissionsAndScan() }) {
                                 Icon(Icons.Filled.Search, contentDescription = null)
@@ -109,9 +113,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                             }
                         }
                         if (phase == Phase.POLLING) {
-                            OutlinedButton(onClick = { vm.disconnect() }) {
-                                Text("断开连接")
-                            }
+                            OutlinedButton(onClick = { vm.disconnect() }) { Text("断开连接") }
                         }
                         if (phase == Phase.FAILED) {
                             OutlinedButton(onClick = { vm.reconnect() }) {
@@ -120,16 +122,31 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                 Text("重试")
                             }
                         }
+                        if (cloud.phase == CloudPhase.IDLE && !cloud.signedIn) {
+                            OutlinedButton(onClick = { vm.setDemoMode(false) }) { Text("云端登录") }
+                        }
                     }
                 }
             }
         }
 
+        // ---- 2. 端口实时功率卡片 ----
         if (snapshot.telemetry != null) {
-            item { TelemetryCard(snapshot.telemetry!!, snapshot.history) }
+            item {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("端口实时功率", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        snapshot.telemetry!!.ports.forEach { port ->
+                            PortPowerRow(port)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
+            }
         }
 
-        // Cloud telemetry card (A2345)
+        // ---- 云端端口（A2345） ----
         if (cloud.phase == CloudPhase.MONITORING || cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY) {
             item {
                 Card(
@@ -138,65 +155,51 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("A2345 云端遥测", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
-                        Text("云端状态: ${when (cloud.phase) {
-                            CloudPhase.MONITORING -> "监控中"
-                            CloudPhase.WAITING_FOR_TELEMETRY -> "等待遥测…"
-                            else -> "未知"
-                        }}", style = MaterialTheme.typography.bodySmall)
-                        if (cloud.totalPower > 0) {
-                            Spacer(Modifier.height(8.dp))
-                            Text("总功率: %.1f W".format(cloud.totalPower), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        }
-                        if (cloud.telemetry.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            cloud.telemetry.forEach { port ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(port.port, fontWeight = FontWeight.Bold)
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text("%.1f V · %.2f A".format(port.voltage, port.current), style = MaterialTheme.typography.bodySmall)
-                                        Text("%.1f W".format(port.power), fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        } else if (cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY) {
-                            Spacer(Modifier.height(8.dp))
-                            Text("等待设备上报遥测数据…", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("能耗总览", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(12.dp))
-                    val sessionScope = energy.scopes["session"]
-                    if (sessionScope != null) {
-                        EnergyMetricRow("本次累计", sessionScope.wh, sessionScope.cost, sessionScope.currency)
-                    }
-                    val dayScope = energy.scopes["day"]
-                    if (dayScope != null) {
-                        EnergyMetricRow("今日累计", dayScope.wh, dayScope.cost, dayScope.currency)
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("端口实时功率", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    snapshot.telemetry?.ports?.forEach { port ->
-                        PortRow(port)
+                        Text("A2345 端口实时功率", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(8.dp))
+                        if (cloud.telemetry.isEmpty()) {
+                            Text("等待设备上报遥测数据…", style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            cloud.telemetry.forEach { port ->
+                                CloudPortPowerRow(port)
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- 3. 功率曲线图 ----
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("功率时间线", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    val bleHistory = if (snapshot.telemetry != null) snapshot.history else emptyList()
+                    val cloudHistory = if (cloud.phase == CloudPhase.MONITORING) cloud.history else emptyList()
+                    val hasData = bleHistory.isNotEmpty() || cloudHistory.isNotEmpty()
+                    if (hasData) {
+                        val allValues = bleHistory.map { it.total } + cloudHistory
+                        if (allValues.size > 1) {
+                            val maxPower = allValues.max().coerceAtLeast(1.0)
+                            val primaryColor = MaterialTheme.colorScheme.primary
+                            val w = 280.dp
+                            val h = 160.dp
+                            Canvas(modifier = Modifier.size(w, h)) {
+                                val path = Path()
+                                allValues.forEachIndexed { i, v ->
+                                    val x = (i.toFloat() / (allValues.size - 1)) * size.width
+                                    val y = size.height - (v / maxPower).toFloat() * size.height
+                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
+                            }
+                        } else {
+                            Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else {
+                        Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -205,7 +208,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
 }
 
 @Composable
-private fun PortRow(port: com.beitmiy.rtcharging.session.PortState) {
+private fun PortPowerRow(port: com.beitmiy.rtcharging.session.PortState) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -223,45 +226,17 @@ private fun PortRow(port: com.beitmiy.rtcharging.session.PortState) {
 }
 
 @Composable
-private fun EnergyMetricRow(label: String, wh: Double, cost: Double?, currency: String) {
+private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPortState) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Column(horizontalAlignment = Alignment.End) {
-            val display = if (wh >= 1000) "%.2f kWh".format(wh / 1000) else "%.1f Wh".format(wh)
-            Text(display, fontWeight = FontWeight.Bold)
-            if (cost != null) {
-                Text("%.2f %s".format(cost, currency), style = MaterialTheme.typography.bodySmall)
-            }
+        Column {
+            Text(port.port, fontWeight = FontWeight.Bold)
         }
-    }
-}
-
-@Composable
-private fun TelemetryCard(telemetry: com.beitmiy.rtcharging.session.TelemetryState, history: List<com.beitmiy.rtcharging.session.HistorySample>) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Text("实时功率轨迹", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            if (history.size > 1) {
-                val maxPower = history.maxOf { it.total }.coerceAtLeast(1.0)
-                val w = 280.dp
-                val h = 120.dp
-                val primaryColor = MaterialTheme.colorScheme.primary
-                androidx.compose.foundation.Canvas(modifier = Modifier.size(w, h)) {
-                    val path = androidx.compose.ui.graphics.Path()
-                    history.forEachIndexed { i, s ->
-                        val x = (i.toFloat() / (history.size - 1)) * size.width
-                        val y = size.height - (s.total / maxPower).toFloat() * size.height
-                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                    }
-                    drawPath(path, primaryColor, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
-                }
-            } else {
-                Text("正在积累功率轨迹…", style = MaterialTheme.typography.bodySmall)
-            }
+        Column(horizontalAlignment = Alignment.End) {
+            Text("%.1f W".format(port.power), fontWeight = FontWeight.Bold)
+            Text("%.1f V · %.2f A".format(port.voltage, port.current), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
