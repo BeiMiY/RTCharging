@@ -99,7 +99,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(28.dp),
             ) {
                 Column(Modifier.padding(16.dp)) {
@@ -177,7 +177,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(28.dp),
                 ) {
                     Column(Modifier.padding(16.dp)) {
