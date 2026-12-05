@@ -287,17 +287,37 @@ private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPor
             1 -> "SCP"; 2 -> "澎湃秒充"; else -> null
         }
     }
+    val brandName = port.deviceBrand?.let { code ->
+        when (code) {
+            1 -> "华为/荣耀"; 2 -> "小米"; else -> null
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            // 端口名 + 协议标签（带功率）同一行
+            // 端口名 + 品牌标签 + 协议标签（带功率）同一行
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (isActive && brandName != null) {
+                    Spacer(Modifier.width(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.height(18.dp),
+                    ) {
+                        Text(
+                            brandName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
+                }
                 if (isActive && fastChargeName != null) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
                     val chipText = "${fastChargeName} ${"%.0f".format(port.reportedPower)}W"
                     Surface(
                         shape = RoundedCornerShape(8.dp),

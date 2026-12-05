@@ -45,6 +45,7 @@ data class CloudPortState(
     val reportedPower: Double,    // 固件上报功率（协议标签用）
     val cableCode: Int? = null,
     val fastChargeCode: Int? = null,
+    val deviceBrand: Int? = null,
 )
 
 /** The immutable snapshot published to the UI. */
@@ -307,6 +308,7 @@ class CloudSessionEngine(
                     reportedPower = reading.power,
                     cableCode = reading.cable,
                     fastChargeCode = reading.fastCharge,
+                    deviceBrand = reading.deviceBrand,
                 ))
                 totalPower += realPower
                 perPortWatts[i] = realPower
