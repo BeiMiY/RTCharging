@@ -71,7 +71,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             Text("RTCharging", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
 
-        // ---- 1. 顶部：型号 + 总功率读数 ----
+        // ---- 1. 顶部：型号 + 端口数（左）总功率（右）----
         item {
             val totalPower = if (snapshot.telemetry != null && snapshot.telemetry!!.ports.isNotEmpty()) {
                 snapshot.telemetry!!.ports.sumOf { it.power }
@@ -93,36 +93,25 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 shape = RoundedCornerShape(16.dp),
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(model, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "$activePorts / $portCount 端口在充电 · $totalPower W",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "%.1f W".format(totalPower),
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    // 连接/断开按钮
-                    Row {
-                        val phase = snapshot.phase
-                        if (phase == Phase.POLLING) {
-                            OutlinedButton(onClick = { vm.disconnect() }) { Text("断开连接") }
-                        }
-                        if (phase == Phase.FAILED) {
-                            OutlinedButton(onClick = { vm.reconnect() }) {
-                                Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
-                                Text("重试")
-                            }
-                        }
-                        if (cloud.phase == CloudPhase.IDLE && !cloud.signedIn) {
-                            OutlinedButton(onClick = { vm.setDemoMode(false) }) { Text("云端登录") }
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text(model, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "$activePorts / $portCount 端口在充电",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            "%.1f W".format(totalPower),
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }
