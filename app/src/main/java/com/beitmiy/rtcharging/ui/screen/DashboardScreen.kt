@@ -224,96 +224,96 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             }
             Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp)) {
+                    // 第一行：标题（左）+ 量程按钮（右）
+                    Text("功率时间线", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("功率时间线", style = MaterialTheme.typography.titleMedium)
-                        // 量程选择
                         var scaleExpanded by remember { mutableStateOf(false) }
                         Box {
                             OutlinedButton(
                                 onClick = { scaleExpanded = true },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             ) {
-                            Text(
-                                if (scalePreference == 0) "自动 · ${"%.0f".format(effectiveMax)} W"
-                                    else "${"%.0f".format(effectiveMax)} W",
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = scaleExpanded,
-                            onDismissRequest = { scaleExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("自动量程") },
-                                onClick = {
-                                    scaleExpanded = false
-                                    vm.setPrefs(prefs.copy(a2687PowerChartMaximum = 0))
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("───") },
-                                onClick = { scaleExpanded = false },
-                            )
-                            val options = listOf(50, 100, 150, 200, 250)
-                            options.forEach { v ->
-                                DropdownMenuItem(
-                                    text = { Text("${v} W") },
-                                    onClick = {
-                                        scaleExpanded = false
-                                        vm.setPrefs(prefs.copy(a2687PowerChartMaximum = v))
-                                    },
+                                Text(
+                                    if (scalePreference == 0) "自动 · ${"%.0f".format(effectiveMax)} W"
+                                        else "${"%.0f".format(effectiveMax)} W",
+                                    style = MaterialTheme.typography.labelSmall,
                                 )
                             }
+                            DropdownMenu(
+                                expanded = scaleExpanded,
+                                onDismissRequest = { scaleExpanded = false },
+                            ) {
+                                    DropdownMenuItem(
+                                        text = { Text("自动量程") },
+                                        onClick = {
+                                            scaleExpanded = false
+                                            vm.setPrefs(prefs.copy(a2687PowerChartMaximum = 0))
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("───") },
+                                        onClick = { scaleExpanded = false },
+                                    )
+                                    val options = listOf(50, 100, 150, 200, 250)
+                                    options.forEach { v ->
+                                        DropdownMenuItem(
+                                            text = { Text("${v} W") },
+                                            onClick = {
+                                                scaleExpanded = false
+                                                vm.setPrefs(prefs.copy(a2687PowerChartMaximum = v))
+                                            },
+                                        )
+                                    }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
+                    // 第二行：图表（独占下方整行）
                     if (hasData && allValues.size > 1) {
                         val primaryColor = MaterialTheme.colorScheme.primary
                         val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        // 图表区：Canvas 占满宽度，Y 轴标签在右侧
-                        Box(modifier = Modifier.fillMaxWidth().height(160.dp)) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val plotW = size.width
-                                val plotH = size.height
-                                // 横向网格线
-                                listOf(0.0, 0.25, 0.5, 0.75, 1.0).forEach { t ->
-                                    val y = (plotH - (t * plotH)).toFloat()
-                                    drawLine(gridColor, Offset(0f, y), Offset(plotW, y), strokeWidth = 1.dp.toPx())
-                                }
-                                // 纵向网格线（首尾）
-                                listOf(0, allValues.size - 1).forEach { i ->
-                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                    drawLine(gridColor, Offset(x, 0f), Offset(x, plotH), strokeWidth = 1.dp.toPx())
-                                }
-                                // 曲线下方渐变面积填充
-                                val fillPath = Path()
-                                allValues.forEachIndexed { i, v ->
-                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                    val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
-                                    if (i == 0) fillPath.moveTo(x, y) else fillPath.lineTo(x, y)
-                                }
-                                fillPath.lineTo(plotW, plotH)
-                                fillPath.lineTo(0f, plotH)
-                                fillPath.close()
-                                drawPath(fillPath, primaryColor.copy(alpha = 0.15f))
-                                // 数据曲线
-                                val path = Path()
-                                allValues.forEachIndexed { i, v ->
-                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                    val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
-                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                                }
-                                drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
+                        Canvas(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+                            val plotW = size.width
+                            val plotH = size.height
+                            listOf(0.0, 0.25, 0.5, 0.75, 1.0).forEach { t ->
+                                val y = (plotH - (t * plotH)).toFloat()
+                                drawLine(gridColor, Offset(0f, y), Offset(plotW, y), strokeWidth = 1.dp.toPx())
                             }
-                            // Y 轴刻度标签（右侧覆盖在 Canvas 上）
+                            listOf(0, allValues.size - 1).forEach { i ->
+                                val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                drawLine(gridColor, Offset(x, 0f), Offset(x, plotH), strokeWidth = 1.dp.toPx())
+                            }
+                            val fillPath = Path()
+                            allValues.forEachIndexed { i, v ->
+                                val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                if (i == 0) fillPath.moveTo(x, y) else fillPath.lineTo(x, y)
+                            }
+                            fillPath.lineTo(plotW, plotH)
+                            fillPath.lineTo(0f, plotH)
+                            fillPath.close()
+                            drawPath(fillPath, primaryColor.copy(alpha = 0.15f))
+                            val path = Path()
+                            allValues.forEachIndexed { i, v ->
+                                val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
+                        }
+                        // Y 轴刻度标签（图表右侧）
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Spacer(Modifier.weight(1f))
                             Column(
-                                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
+                                modifier = Modifier.width(40.dp),
                                 verticalArrangement = Arrangement.SpaceBetween,
-                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 listOf(
                                     "%.0f".format(effectiveMax),
@@ -327,13 +327,13 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                             }
                         }
                     } else {
-                        Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
-                    }
+                          Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
     }
+}
 }
 
 @Composable
