@@ -63,18 +63,12 @@ fun RTChargingApp(vm: RTChargingViewModel) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            // Miuix 风格浮层导航栏
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
+            // Miuix 风格：导航栏融入背景，无浮层
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
                     MiuixNavItem(Icons.Filled.Bolt, "仪表盘", currentRoute == "dashboard") {
                         navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = false } }
                     }
@@ -89,7 +83,6 @@ fun RTChargingApp(vm: RTChargingViewModel) {
                     }
                     MiuixNavItem(Icons.Filled.Info, "关于", currentRoute == "about") {
                         navController.navigate("about") { popUpTo("dashboard") { inclusive = false } }
-                    }
                 }
             }
         },

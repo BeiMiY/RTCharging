@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 // Miuix 风格调色板
-private val MiuixBackground = Color(0xFFF7F7F8)
+private val MiuixBackground = Color(0xFFF5F5F7)
 private val MiuixSurface = Color(0xFFFFFFFF)
 private val MiuixSurfaceVariant = Color(0xFFEFEFF1)
 private val MiuixPrimary = Color(0xFF5B8DEF)
