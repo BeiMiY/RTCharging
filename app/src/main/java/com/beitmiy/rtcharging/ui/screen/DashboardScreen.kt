@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -281,7 +282,7 @@ private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPor
             0 -> "3A 线"; 1 -> "5A 线"; 2 -> "EPR 线"; 3 -> "华为线"; 4 -> "小米线"; else -> null
         }
     }
-    val fastChargeLabel = port.fastChargeCode?.let { code ->
+    val fastChargeName = port.fastChargeCode?.let { code ->
         when (code) {
             1 -> "SCP"; 2 -> "澎湃秒充"; else -> null
         }
@@ -292,7 +293,26 @@ private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPor
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            // 端口名 + 协议标签（带功率）同一行
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (isActive && fastChargeName != null) {
+                    Spacer(Modifier.width(6.dp))
+                    val chipText = "${fastChargeName} ${"%.0f".format(port.power)}W"
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.height(20.dp),
+                    ) {
+                        Text(
+                            chipText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
             val params = buildString {
                 if (isActive) {
                     append("%.2f V · %.2f A · %.2f W".format(port.voltage, port.current, port.power))
@@ -301,9 +321,6 @@ private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPor
                 }
                 if (cableLabel != null) {
                     append(" · $cableLabel")
-                }
-                if (fastChargeLabel != null) {
-                    append(" · $fastChargeLabel")
                 }
             }
             Text(
