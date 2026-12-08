@@ -87,7 +87,10 @@ class CloudSessionEngine(
     private val history = ArrayDeque<Double>()
     private val HISTORY_LIMIT = 180
 
-    private val reassemblerForDevice = A2345Reassembler()
+    private var reassemblerForDevice = A2345Reassembler()
+
+    /** 最近一次收到 MQTT 消息的时间戳，用于前台恢复时判断连接是否已死。 */
+    @Volatile private var lastMessageAtMs: Long = 0L
 
     /** Sign in with email; stores credentials and transitions to LOADING_DEVICES. */
     fun signInEmail(email: String, password: String, country: String) {
@@ -214,12 +217,16 @@ class CloudSessionEngine(
 
     private fun connectMqtt(device: BoundDevice, auth: AnkerAuthentication) {
         scope.launch {
-            CloudLog.log("MQTT: 获取凭据 device=${device.deviceSerial}")
-            val result = accountClient.getMqttCredentials(auth)
-            if (result.isSuccess) {
-                val creds = result.getOrNull()!!
-                CloudLog.log("MQTT: 凭据成功 endpoint=${creds.endpoint} appName=${creds.appName} thingName=${creds.thingName} certID=${creds.certificateID}")
-                val subscriber = AnkerMqttSubscriber(
+            try {
+                CloudLog.log("MQTT: 获取凭据 device=${device.deviceSerial}")
+                val result = accountClient.getMqttCredentials(auth)
+                if (result.isSuccess) {
+                    val creds = result.getOrNull()!!
+                    CloudLog.log("MQTT: 凭据成功 endpoint=${creds.endpoint} appName=${creds.appName} thingName=${creds.thingName} certID=${creds.certificateID}")
+                    // 断开旧连接，避免重连时 socket 泄漏、多路 receiveLoop 并发
+                    try { mqtt?.disconnect() } catch (_: Exception) {}
+                    mqtt = null
+                    val subscriber = AnkerMqttSubscriber(
                     credentials = creds,
                     deviceSerial = device.deviceSerial,
                     productCode = device.productCode,
@@ -235,9 +242,10 @@ class CloudSessionEngine(
                 val connResult = subscriber.connect()
                 if (connResult.isSuccess) {
                     mqtt = subscriber
-                    _snapshot.value = _snapshot.value.copy(phase = CloudPhase.WAITING_FOR_TELEMETRY)
+                    lastMessageAtMs = System.currentTimeMillis()
+                    _snapshot.value = _snapshot.value.copy(phase = CloudPhase.WAITING_FOR_TELEMETRY, attempt = 0, failure = null)
                     sendInitialCommands(subscriber, auth, device, creds)
-                    receiveTelemetry(subscriber, auth, device)
+                    receiveTelemetry(subscriber, auth, device, generation)
                 } else {
                     CloudLog.log("MQTT: 连接失败 ${connResult.exceptionOrNull()?.toString()}")
                     _snapshot.value = _snapshot.value.copy(
@@ -248,10 +256,22 @@ class CloudSessionEngine(
                 }
             } else {
                 CloudLog.log("MQTT: 获取凭据失败 ${result.exceptionOrNull()?.toString()}")
+                // 网络抖动/后台恢复时凭据接口可能瞬时失败，走重试而不是直接置失败
                 _snapshot.value = _snapshot.value.copy(
-                    phase = CloudPhase.FAILED,
+                    phase = CloudPhase.RECONNECTING,
                     failure = "获取MQTT凭据失败: ${result.exceptionOrNull()?.message}",
                 )
+                scheduleReconnect(device, auth)
+            }
+            } catch (e: Exception) {
+                CloudLog.log("MQTT: 连接流程异常 ${e.javaClass.name}: ${e.message}")
+                try { mqtt?.disconnect() } catch (_: Exception) {}
+                mqtt = null
+                _snapshot.value = _snapshot.value.copy(
+                    phase = CloudPhase.RECONNECTING,
+                    failure = "MQTT异常: ${e.message}",
+                )
+                scheduleReconnect(device, auth)
             }
         }
     }
@@ -271,9 +291,10 @@ class CloudSessionEngine(
         }
     }
 
-    private fun receiveTelemetry(subscriber: AnkerMqttSubscriber, auth: AnkerAuthentication, device: BoundDevice) {
+    private fun receiveTelemetry(subscriber: AnkerMqttSubscriber, auth: AnkerAuthentication, device: BoundDevice, generationAtStart: Long) {
         scope.launch {
             subscriber.receiveLoop { payload ->
+                lastMessageAtMs = System.currentTimeMillis()
                 CloudLog.log("MQTT: 收到消息 ${payload.size}B hex=${payload.take(100).joinToString(""){"%02x".format(it.toInt() and 0xFF)}}")
                 val frames = AnkerPayloadDecoder.decode(payload)
                 CloudLog.log("MQTT: 解码到 ${frames.size} 个帧")
@@ -281,6 +302,9 @@ class CloudSessionEngine(
                     handleCompleteFrame(frame, auth, device)
                 }
             }
+            // receiveLoop 结束：用户手动断开/被新连接取代时 generation 已变化，不再自动重连
+            if (generation != generationAtStart) return@launch
+            CloudLog.log("MQTT: 连接断开，进入自动重连")
             _snapshot.value = _snapshot.value.copy(phase = CloudPhase.RECONNECTING)
             scheduleReconnect(device, auth)
         }
@@ -323,6 +347,7 @@ class CloudSessionEngine(
             }
         }
         // Record energy
+        lastMessageAtMs = now.toEpochMilli()
         energyService.record(now.toEpochMilli(), totalPower, perPortWatts, mock = false)
         // Update history
         history.addLast(totalPower)
@@ -344,10 +369,37 @@ class CloudSessionEngine(
             return
         }
         _snapshot.value = _snapshot.value.copy(phase = CloudPhase.RECONNECTING, attempt = attempt)
+        val generationAtSchedule = generation
         scope.launch {
             val delayMs = (1L shl minOf(attempt - 1, 4)) * 1000L
             kotlinx.coroutines.delay(delayMs)
-            if (generation == _snapshot.value.attempt.toLong()) return@launch
+            // 仅当期间没有手动操作/新连接（generation 变化）时才重连
+            if (generation != generationAtSchedule) return@launch
+            CloudLog.log("MQTT: 自动重连（第 $attempt 次）")
+            connectMqtt(device, auth)
+        }
+    }
+
+    /**
+     * 应用回到前台时调用：后台期间系统冻结进程，MQTT 心跳断掉但本进程感知不到
+     * （socket 半开）。此处检测连接是否已死，主动发起一次立即重连。
+     */
+    fun onAppForeground() {
+        val device = currentDevice ?: return
+        val auth = currentAuth ?: return
+        if (!_snapshot.value.signedIn) return
+        val phase = _snapshot.value.phase
+        val now = System.currentTimeMillis()
+        val socketDead = mqtt?.isConnected != true ||
+            (lastMessageAtMs > 0 && now - lastMessageAtMs > 30_000)
+        val needReconnect = phase == CloudPhase.RECONNECTING ||
+            ((phase == CloudPhase.MONITORING || phase == CloudPhase.WAITING_FOR_TELEMETRY) && socketDead)
+        if (needReconnect) {
+            CloudLog.log("前台恢复: 云端连接疑似失效 phase=$phase，主动重连")
+            generation++
+            try { mqtt?.disconnect() } catch (_: Exception) {}
+            mqtt = null
+            _snapshot.value = _snapshot.value.copy(phase = CloudPhase.CONNECTING, attempt = 0, failure = null)
             connectMqtt(device, auth)
         }
     }

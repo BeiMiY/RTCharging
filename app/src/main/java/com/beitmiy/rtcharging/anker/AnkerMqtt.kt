@@ -318,6 +318,10 @@ class AnkerMqttSubscriber(
                     outputStream?.write(MqttCodec.encodePingreq())
                     outputStream?.flush()
                 } catch (e: Exception) {
+                    // 心跳写失败说明连接已死：主动关闭 socket，让阻塞中的 receiveLoop 立即退出并触发重连
+                    CloudLog.log("MQTT: 心跳失败 ${e.message}，关闭 socket")
+                    connected = false
+                    try { sslSocketField?.close() } catch (_: Exception) {}
                     break
                 }
             }

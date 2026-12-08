@@ -75,6 +75,12 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
     fun disconnect() = sessionManager.disconnect()
     fun reconnect() = sessionManager.reconnect()
 
+    /** 回到前台时调用：唤醒后台期间被冻结/静默断开的 BLE 与云端会话。 */
+    fun onAppForeground() {
+        try { sessionManager.onAppForeground() } catch (e: Exception) { android.util.Log.e("RTCharging", "ble foreground resume failed", e) }
+        try { cloudEngine.onAppForeground() } catch (e: Exception) { android.util.Log.e("RTCharging", "cloud foreground resume failed", e) }
+    }
+
     // Cloud session
     fun signInEmail(email: String, password: String, country: String = "CN") =
         cloudEngine.signInEmail(email, password, country)

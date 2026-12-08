@@ -64,6 +64,9 @@ class SessionManager(
     private val history = ArrayDeque<HistorySample>()
     private val HISTORY_LIMIT = 180
 
+    /** 最近一次收到遥测的时间戳，用于检测连接静默失效（后台冻结后 socket 半开）。 */
+    private var lastTelemetryAtMs: Long = 0L
+
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private val gattCallback = object : BluetoothGattCallback() {
@@ -299,6 +302,7 @@ class SessionManager(
     }
 
     private fun applyTelemetry(tel: ChargerTelemetry, mock: Boolean) {
+        lastTelemetryAtMs = System.currentTimeMillis()
         if (!tel.hasPortData) return
         val ports = tel.ports.map { p ->
             PortState(
@@ -349,6 +353,7 @@ class SessionManager(
 
     private fun startPolling(g: BluetoothGatt) {
         _snapshot.value = _snapshot.value.copy(phase = Phase.POLLING, stage = null)
+        lastTelemetryAtMs = System.currentTimeMillis()
         pollJob?.cancel()
         pollJob = scope.launch {
             while (isActive) {
@@ -362,6 +367,11 @@ class SessionManager(
                     writeFrame(g, trigger)
                 }
                 delay(pollSeconds * 1000L)
+                // 看门狗：长时间收不到遥测说明连接已静默失效（如后台冻结后 socket 半开），主动重连
+                if (System.currentTimeMillis() - lastTelemetryAtMs > 45_000) {
+                    mainHandler.post { reconnect() }
+                    return@launch
+                }
             }
         }
     }
@@ -400,6 +410,24 @@ class SessionManager(
     }
 
     fun isActive(): Boolean = _snapshot.value.phase == Phase.POLLING
+
+    /**
+     * 应用回到前台时调用：后台期间系统可能冻结进程导致 GATT 回调丢失或连接静默断开。
+     * 连接/握手卡住，或轮询态长时间无遥测时，主动重连一次。
+     */
+    fun onAppForeground() {
+        if (demo) return
+        val device = _snapshot.value.device ?: return
+        when (_snapshot.value.phase) {
+            Phase.CONNECTING, Phase.HANDSHAKE, Phase.RECONNECTING -> mainHandler.post { reconnect() }
+            Phase.POLLING -> {
+                if (System.currentTimeMillis() - lastTelemetryAtMs > 45_000) {
+                    mainHandler.post { reconnect() }
+                }
+            }
+            else -> Unit
+        }
+    }
 
     val energyService: EnergyService get() = energyServiceParam
 }
