@@ -229,14 +229,13 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             }
             Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp)) {
-                    // 第一行：标题（左）+ 量程按钮（右）
-                    Text("功率时间线", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
+                    // 标题行：标题（左）+ 量程按钮（右）同一行
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text("功率时间线", style = MaterialTheme.typography.titleMedium)
                         var scaleExpanded by remember { mutableStateOf(false) }
                         Box {
                             OutlinedButton(
@@ -253,47 +252,58 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                 expanded = scaleExpanded,
                                 onDismissRequest = { scaleExpanded = false },
                             ) {
-                                    DropdownMenuItem(
-                                        text = { Text("自动量程") },
-                                        onClick = {
-                                            scaleExpanded = false
-                                            vm.setPrefs(prefs.copy(a2687PowerChartMaximum = 0))
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("───") },
-                                        onClick = { scaleExpanded = false },
-                                    )
-                                    val options = listOf(50, 100, 150, 200, 250)
-                                    options.forEach { v ->
-                                        DropdownMenuItem(
-                                            text = { Text("${v} W") },
-                                            onClick = {
-                                                scaleExpanded = false
-                                                vm.setPrefs(prefs.copy(a2687PowerChartMaximum = v))
-                                            },
-                                        )
-                                    }
+                                DropdownMenuItem(text = { Text("自动量程") }, onClick = {
+                                    scaleExpanded = false
+                                    vm.setPrefs(prefs.copy(a2687PowerChartMaximum = 0))
+                                })
+                                DropdownMenuItem(text = { Text("───") }, onClick = { scaleExpanded = false })
+                                listOf(50, 100, 150, 200, 250).forEach { v ->
+                                    DropdownMenuItem(text = { Text("${v} W") }, onClick = {
+                                        scaleExpanded = false
+                                        vm.setPrefs(prefs.copy(a2687PowerChartMaximum = v))
+                                    })
+                                }
+                            }
                         }
                     }
-                     Spacer(Modifier.height(12.dp))
-                    // 第二行：图表（独占下方整行，Y 轴标签覆盖在图表右侧内部）
+                    Spacer(Modifier.height(12.dp))
+                    // 图表区：左 Y 轴刻度列 + 右坐标系统（上下结构，位于标题行下方）
                     if (hasData && allValues.size > 1) {
                         val primaryColor = MaterialTheme.colorScheme.primary
                         val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
                         Row(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+                            // Y 轴刻度标签列（最左）
+                            Column(
+                                modifier = Modifier.width(32.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                                horizontalAlignment = Alignment.End,
+                            ) {
+                                listOf(
+                                    "%.0f".format(effectiveMax),
+                                    "%.0f".format(effectiveMax * 0.75),
+                                    "%.0f".format(effectiveMax * 0.5),
+                                    "%.0f".format(effectiveMax * 0.25),
+                                    "0",
+                                ).forEach {
+                                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            // 坐标系：占满剩余宽度
                             Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
                                 val plotW = size.width
                                 val plotH = size.height
+                                // 横向网格线
                                 listOf(0.0, 0.25, 0.5, 0.75, 1.0).forEach { t ->
                                     val y = (plotH - (t * plotH)).toFloat()
                                     drawLine(gridColor, Offset(0f, y), Offset(plotW, y), strokeWidth = 1.dp.toPx())
                                 }
-                                listOf(0, allValues.size - 1).forEach { i ->
-                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                    drawLine(gridColor, Offset(x, 0f), Offset(x, plotH), strokeWidth = 1.dp.toPx())
-                                }
+                                // Y 轴竖线（左）
+                                drawLine(axisColor, Offset(0f, 0f), Offset(0f, plotH), strokeWidth = 2.dp.toPx())
+                                // X 轴横线（下）
+                                drawLine(axisColor, Offset(0f, plotH), Offset(plotW, plotH), strokeWidth = 2.dp.toPx())
+                                // 曲线下方渐变面积填充
                                 val fillPath = Path()
                                 allValues.forEachIndexed { i, v ->
                                     val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
@@ -304,6 +314,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                 fillPath.lineTo(0f, plotH)
                                 fillPath.close()
                                 drawPath(fillPath, primaryColor.copy(alpha = 0.15f))
+                                // 数据曲线
                                 val path = Path()
                                 allValues.forEachIndexed { i, v ->
                                     val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
@@ -311,21 +322,6 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                                 }
                                 drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
-                            }
-                            // Y 轴刻度标签列：与图表同一 Row、固定宽度、垂直分布在图表右侧
-                            Column(
-                                modifier = Modifier.width(36.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                listOf(
-                                    "%.0f".format(effectiveMax),
-                                    "%.0f".format(effectiveMax * 0.75),
-                                    "%.0f".format(effectiveMax * 0.5),
-                                    "%.0f".format(effectiveMax * 0.25),
-                                    "0",
-                                ).forEach {
-                                    Text(it, style = MaterialTheme.typography.labelSmall, color = labelColor)
-                                }
                             }
                         }
                     } else {
@@ -335,7 +331,6 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             }
         }
     }
-}
 }
 
 @Composable
