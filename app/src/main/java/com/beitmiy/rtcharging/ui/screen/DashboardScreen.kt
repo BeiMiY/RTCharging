@@ -173,37 +173,30 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             }
         }
 
-        // ---- 2. 端口实时功率卡片 ----
-        if (snapshot.telemetry != null) {
-            item {
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("端口实时功率", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(8.dp))
-                        snapshot.telemetry!!.ports.forEachIndexed { index, port ->
-                            if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                            PortPowerRow(port)
+        // ---- 2. 端口实时功率卡片（常驻；未连接时显示占位，连接后显示实时数据）----
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("端口实时功率", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    val blePorts = snapshot.telemetry?.ports
+                    when {
+                        blePorts != null && blePorts.isNotEmpty() -> {
+                            blePorts.forEachIndexed { index, port ->
+                                if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                PortPowerRow(port)
+                            }
                         }
-                    }
-                }
-            }
-        }
-
-        // ---- 云端端口（A2345） ----
-        if (cloud.phase == CloudPhase.MONITORING || cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY) {
-            item {
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(28.dp),
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("A2345 端口实时功率", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(8.dp))
-                        if (cloud.telemetry.isEmpty()) {
-                            Text("等待设备上报遥测数据…", style = MaterialTheme.typography.bodySmall)
-                        } else {
+                        cloud.telemetry.isNotEmpty() -> {
                             cloud.telemetry.forEachIndexed { index, port ->
                                 if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                                 CloudPortPowerRow(port)
+                            }
+                        }
+                        else -> {
+                            listOf("C1", "C2", "C3", "C4", "A1", "A2").forEachIndexed { index, name ->
+                                if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                PortPlaceholderRow(name)
                             }
                         }
                     }
@@ -269,21 +262,22 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    // 图表区：左 Y 轴刻度列 + 右坐标系统（上下结构，位于标题行下方）
-                    if (hasData && allValues.size > 1) {
-                        val primaryColor = MaterialTheme.colorScheme.primary
-                        val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        Row(modifier = Modifier.fillMaxWidth().height(160.dp)) {
-                            // Y 轴刻度标签列（最左）：量程五等分（6 条刻度线），标签中心与网格线精确对齐
-                            YAxisScaleLabels(
-                                labels = (0..5).map { i ->
-                                    "%.0f".format(effectiveMax * (5 - i) / 5.0)
-                                },
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            // 坐标系：占满剩余宽度
-                            Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    // 图表区（常驻骨架）：左 Y 轴刻度列 + 右坐标系统，未连接时仅无曲线
+                    val primaryColor = MaterialTheme.colorScheme.primary
+                    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    val hasCurve = hasData && allValues.size > 1
+                    Row(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+                        // Y 轴刻度标签列（最左）：量程五等分（6 条刻度线），标签中心与网格线精确对齐
+                        YAxisScaleLabels(
+                            labels = (0..5).map { i ->
+                                "%.0f".format(effectiveMax * (5 - i) / 5.0)
+                            },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        // 坐标系：占满剩余宽度
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
                                 val plotW = size.width
                                 val plotH = size.height
                                 // 横向网格线：量程五等分共 6 条
@@ -297,29 +291,37 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                 drawLine(axisColor, Offset(0f, 0f), Offset(0f, plotH), strokeWidth = 2.dp.toPx())
                                 // X 轴横线（下）
                                 drawLine(axisColor, Offset(0f, plotH), Offset(plotW, plotH), strokeWidth = 2.dp.toPx())
-                                // 曲线下方渐变面积填充
-                                val fillPath = Path()
-                                allValues.forEachIndexed { i, v ->
-                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                    val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
-                                    if (i == 0) fillPath.moveTo(x, y) else fillPath.lineTo(x, y)
+                                if (hasCurve) {
+                                    // 曲线下方渐变面积填充
+                                    val fillPath = Path()
+                                    allValues.forEachIndexed { i, v ->
+                                        val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                        val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                        if (i == 0) fillPath.moveTo(x, y) else fillPath.lineTo(x, y)
+                                    }
+                                    fillPath.lineTo(plotW, plotH)
+                                    fillPath.lineTo(0f, plotH)
+                                    fillPath.close()
+                                    drawPath(fillPath, primaryColor.copy(alpha = 0.15f))
+                                    // 数据曲线
+                                    val path = Path()
+                                    allValues.forEachIndexed { i, v ->
+                                        val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                        val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                    }
+                                    drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
                                 }
-                                fillPath.lineTo(plotW, plotH)
-                                fillPath.lineTo(0f, plotH)
-                                fillPath.close()
-                                drawPath(fillPath, primaryColor.copy(alpha = 0.15f))
-                                // 数据曲线
-                                val path = Path()
-                                allValues.forEachIndexed { i, v ->
-                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                    val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
-                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                                }
-                                drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
+                            }
+                            if (!hasCurve) {
+                                Text(
+                                    "等待数据…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
                             }
                         }
-                    } else {
-                        Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -356,6 +358,25 @@ private fun YAxisScaleLabels(labels: List<String>) {
                 placeable.placeRelative(x = layoutWidth - placeable.width, y = y)
             }
         }
+    }
+}
+
+@Composable
+private fun PortPlaceholderRow(name: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+            Text(
+                "未连接",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
+        Text("— W", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
