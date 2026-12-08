@@ -81,7 +81,7 @@ fun AboutScreen(vm: RTChargingViewModel) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("当前版本: ", style = MaterialTheme.typography.bodyMedium)
-                    Text("0.9.4 (versionCode 70)", fontWeight = FontWeight.Bold)
+                    Text("0.9.5 (versionCode 71)", fontWeight = FontWeight.Bold)
                 }
                 Text("支持 A2687 (160W BLE) + A2345 (250W 云端)", style = MaterialTheme.typography.bodySmall)
             }
@@ -185,7 +185,7 @@ private suspend fun checkForUpdates(callback: (UpdateInfo) -> Unit) {
             val notes = json.optString("body", "")
             val htmlUrl = json.optString("html_url", "")
             // Compare tag (e.g. "v0.2.6") with current versionName ("0.2.6")
-            val currentVersion = "0.9.4"
+            val currentVersion = "0.9.5"
             val latestTagClean = tag.removePrefix("v")
             val isUpdateAvailable = latestTagClean.isNotEmpty() && latestTagClean != currentVersion
             callback(UpdateInfo(isUpdateAvailable, tag, notes, htmlUrl))

@@ -45,7 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
@@ -273,22 +275,16 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                         val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
                         Row(modifier = Modifier.fillMaxWidth().height(160.dp)) {
-                            // Y 轴刻度标签列（最左）
-                            Column(
-                                modifier = Modifier.width(32.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                                horizontalAlignment = Alignment.End,
-                            ) {
-                                listOf(
+                            // Y 轴刻度标签列（最左）：五等分，标签中心与网格线精确对齐
+                            YAxisScaleLabels(
+                                labels = listOf(
                                     "%.0f".format(effectiveMax),
                                     "%.0f".format(effectiveMax * 0.75),
                                     "%.0f".format(effectiveMax * 0.5),
                                     "%.0f".format(effectiveMax * 0.25),
                                     "0",
-                                ).forEach {
-                                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
+                                ),
+                            )
                             Spacer(Modifier.width(4.dp))
                             // 坐标系：占满剩余宽度
                             Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -328,6 +324,38 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Y 轴五等分刻度标签列：每个标签的垂直中心精确对齐到所在高度等分线
+ * （自上而下 0%、25%、50%、75%、100%），与右侧 Canvas 网格线一一对照。
+ */
+@Composable
+private fun YAxisScaleLabels(labels: List<String>) {
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Layout(
+        content = {
+            labels.forEach { label ->
+                Text(label, style = MaterialTheme.typography.labelSmall, color = labelColor)
+            }
+        },
+        modifier = Modifier.width(32.dp).fillMaxHeight(),
+    ) { measurables, constraints ->
+        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val placeables = measurables.map { it.measure(childConstraints) }
+        val totalHeight = constraints.maxHeight
+        val layoutWidth = placeables.maxOfOrNull { it.width }?.coerceAtMost(constraints.maxWidth) ?: 0
+        layout(layoutWidth, totalHeight) {
+            // 自上而下五等分位置：0、1/4、2/4、3/4、4/4
+            val fractions = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+            placeables.forEachIndexed { index, placeable ->
+                val fraction = fractions.getOrElse(index) { 1f }
+                val centerY = (totalHeight * fraction).roundToInt()
+                val y = centerY - placeable.height / 2
+                placeable.placeRelative(x = layoutWidth - placeable.width, y = y)
             }
         }
     }
