@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
+import com.beitmiy.rtcharging.BuildConfig
 import com.beitmiy.rtcharging.cloudsession.CloudPhase
 import com.beitmiy.rtcharging.prefs.Preferences
 import com.beitmiy.rtcharging.session.DeviceInfo
@@ -80,7 +81,10 @@ fun DashboardScreen(vm: RTChargingViewModel) {
     ) {
         // ---- 软件标题 ----
         item {
-            Text("RTCharging", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                Text("RTCharging", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
 
         // ---- 1. 顶部：型号 + 端口数（左）总功率（右）+ 端口状态条（合并为一个卡片）----
