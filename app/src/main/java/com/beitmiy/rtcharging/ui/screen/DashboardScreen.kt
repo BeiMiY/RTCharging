@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -275,48 +276,45 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                     }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    // 第二行：图表（独占下方整行）
+                     Spacer(Modifier.height(12.dp))
+                    // 第二行：图表（独占下方整行，Y 轴标签覆盖在图表右侧内部）
                     if (hasData && allValues.size > 1) {
                         val primaryColor = MaterialTheme.colorScheme.primary
                         val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        Canvas(modifier = Modifier.fillMaxWidth().height(160.dp)) {
-                            val plotW = size.width
-                            val plotH = size.height
-                            listOf(0.0, 0.25, 0.5, 0.75, 1.0).forEach { t ->
-                                val y = (plotH - (t * plotH)).toFloat()
-                                drawLine(gridColor, Offset(0f, y), Offset(plotW, y), strokeWidth = 1.dp.toPx())
+                        val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+                            Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                val plotW = size.width
+                                val plotH = size.height
+                                listOf(0.0, 0.25, 0.5, 0.75, 1.0).forEach { t ->
+                                    val y = (plotH - (t * plotH)).toFloat()
+                                    drawLine(gridColor, Offset(0f, y), Offset(plotW, y), strokeWidth = 1.dp.toPx())
+                                }
+                                listOf(0, allValues.size - 1).forEach { i ->
+                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                    drawLine(gridColor, Offset(x, 0f), Offset(x, plotH), strokeWidth = 1.dp.toPx())
+                                }
+                                val fillPath = Path()
+                                allValues.forEachIndexed { i, v ->
+                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                    val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                    if (i == 0) fillPath.moveTo(x, y) else fillPath.lineTo(x, y)
+                                }
+                                fillPath.lineTo(plotW, plotH)
+                                fillPath.lineTo(0f, plotH)
+                                fillPath.close()
+                                drawPath(fillPath, primaryColor.copy(alpha = 0.15f))
+                                val path = Path()
+                                allValues.forEachIndexed { i, v ->
+                                    val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
+                                    val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
                             }
-                            listOf(0, allValues.size - 1).forEach { i ->
-                                val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                drawLine(gridColor, Offset(x, 0f), Offset(x, plotH), strokeWidth = 1.dp.toPx())
-                            }
-                            val fillPath = Path()
-                            allValues.forEachIndexed { i, v ->
-                                val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
-                                if (i == 0) fillPath.moveTo(x, y) else fillPath.lineTo(x, y)
-                            }
-                            fillPath.lineTo(plotW, plotH)
-                            fillPath.lineTo(0f, plotH)
-                            fillPath.close()
-                            drawPath(fillPath, primaryColor.copy(alpha = 0.15f))
-                            val path = Path()
-                            allValues.forEachIndexed { i, v ->
-                                val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
-                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                            }
-                            drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
-                        }
-                        // Y 轴刻度标签（图表右侧）
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Spacer(Modifier.weight(1f))
+                            // Y 轴刻度标签列：与图表同一 Row、固定宽度、垂直分布在图表右侧
                             Column(
-                                modifier = Modifier.width(40.dp),
+                                modifier = Modifier.width(36.dp),
                                 verticalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 listOf(
@@ -326,12 +324,12 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                     "%.0f".format(effectiveMax * 0.25),
                                     "0",
                                 ).forEach {
-                                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(it, style = MaterialTheme.typography.labelSmall, color = labelColor)
                                 }
                             }
                         }
                     } else {
-                          Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
+                        Text("正在积累功率曲线…", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
