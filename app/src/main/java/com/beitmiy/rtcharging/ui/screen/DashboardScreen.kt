@@ -275,23 +275,21 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                         val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
                         Row(modifier = Modifier.fillMaxWidth().height(160.dp)) {
-                            // Y 轴刻度标签列（最左）：五等分，标签中心与网格线精确对齐
+                            // Y 轴刻度标签列（最左）：量程五等分（6 条刻度线），标签中心与网格线精确对齐
                             YAxisScaleLabels(
-                                labels = listOf(
-                                    "%.0f".format(effectiveMax),
-                                    "%.0f".format(effectiveMax * 0.75),
-                                    "%.0f".format(effectiveMax * 0.5),
-                                    "%.0f".format(effectiveMax * 0.25),
-                                    "0",
-                                ),
+                                labels = (0..5).map { i ->
+                                    "%.0f".format(effectiveMax * (5 - i) / 5.0)
+                                },
                             )
                             Spacer(Modifier.width(4.dp))
                             // 坐标系：占满剩余宽度
                             Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
                                 val plotW = size.width
                                 val plotH = size.height
-                                // 横向网格线
-                                listOf(0.0, 0.25, 0.5, 0.75, 1.0).forEach { t ->
+                                // 横向网格线：量程五等分共 6 条
+                                val gridSteps = 5
+                                (0..gridSteps).forEach { i ->
+                                    val t = i.toDouble() / gridSteps
                                     val y = (plotH - (t * plotH)).toFloat()
                                     drawLine(gridColor, Offset(0f, y), Offset(plotW, y), strokeWidth = 1.dp.toPx())
                                 }
@@ -330,8 +328,8 @@ fun DashboardScreen(vm: RTChargingViewModel) {
 }
 
 /**
- * Y 轴五等分刻度标签列：每个标签的垂直中心精确对齐到所在高度等分线
- * （自上而下 0%、25%、50%、75%、100%），与右侧 Canvas 网格线一一对照。
+ * Y 轴刻度标签列：标签数量随量程分段数变化，每个标签的垂直中心
+ * 精确对齐到等分线位置（自上而下第 i 个标签在 i/(n-1) 处），与右侧 Canvas 网格线一一对照。
  */
 @Composable
 private fun YAxisScaleLabels(labels: List<String>) {
@@ -349,10 +347,10 @@ private fun YAxisScaleLabels(labels: List<String>) {
         val totalHeight = constraints.maxHeight
         val layoutWidth = placeables.maxOfOrNull { it.width }?.coerceAtMost(constraints.maxWidth) ?: 0
         layout(layoutWidth, totalHeight) {
-            // 自上而下五等分位置：0、1/4、2/4、3/4、4/4
-            val fractions = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+            // 自上而下按标签数量等分位置，首标签在 0、末尾标签在 1
+            val divisions = (placeables.size - 1).coerceAtLeast(1)
             placeables.forEachIndexed { index, placeable ->
-                val fraction = fractions.getOrElse(index) { 1f }
+                val fraction = index.toFloat() / divisions
                 val centerY = (totalHeight * fraction).roundToInt()
                 val y = centerY - placeable.height / 2
                 placeable.placeRelative(x = layoutWidth - placeable.width, y = y)
