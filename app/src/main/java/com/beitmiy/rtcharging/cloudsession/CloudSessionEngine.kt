@@ -103,6 +103,9 @@ class CloudSessionEngine(
     /** 最近一次收到 MQTT 消息的时间戳，用于前台恢复时判断连接是否已死。 */
     @Volatile private var lastMessageAtMs: Long = 0L
 
+    /** 前台恢复重连冷却，防止反复 onResume 触发重连风暴。 */
+    @Volatile private var lastForegroundAtMs: Long = 0L
+
     /** Sign in with email; stores credentials and transitions to LOADING_DEVICES. */
     fun signInEmail(email: String, password: String, country: String) {
         _snapshot.value = _snapshot.value.copy(phase = CloudPhase.SIGNING_IN, signingIn = true)
@@ -254,7 +257,9 @@ class CloudSessionEngine(
                 if (connResult.isSuccess) {
                     mqtt = subscriber
                     lastMessageAtMs = System.currentTimeMillis()
-                    _snapshot.value = _snapshot.value.copy(phase = CloudPhase.WAITING_FOR_TELEMETRY, attempt = 0, failure = null)
+                    // 注意：不在此处清零 attempt——若连上后立即被服务端踢掉，
+                    // 清零会导致“连上-断开-重连”无限循环；改在收到遥测时清零。
+                    _snapshot.value = _snapshot.value.copy(phase = CloudPhase.WAITING_FOR_TELEMETRY, failure = null)
                     sendInitialCommands(subscriber, auth, device, creds)
                     receiveTelemetry(subscriber, auth, device, generation)
                 } else {
@@ -359,6 +364,10 @@ class CloudSessionEngine(
         }
         // Record energy
         lastMessageAtMs = now.toEpochMilli()
+        if (_snapshot.value.attempt != 0) {
+            // 真正拿到遥测说明连接稳定可用，重试计数此时才清零
+            _snapshot.value = _snapshot.value.copy(attempt = 0)
+        }
         energyService.record(now.toEpochMilli(), totalPower, perPortWatts, mock = false)
         // Update history：仅保留最近十分钟（与 Windows 版口径一致）
         val nowMs = now.toEpochMilli()
@@ -404,11 +413,14 @@ class CloudSessionEngine(
         if (!_snapshot.value.signedIn) return
         val phase = _snapshot.value.phase
         val now = System.currentTimeMillis()
+        // 冷却：5 秒内只处理一次前台恢复，避免反复 onResume 连环重连
+        if (now - lastForegroundAtMs < 5_000) return
         val socketDead = mqtt?.isConnected != true ||
             (lastMessageAtMs > 0 && now - lastMessageAtMs > 30_000)
         val needReconnect = phase == CloudPhase.RECONNECTING ||
             ((phase == CloudPhase.MONITORING || phase == CloudPhase.WAITING_FOR_TELEMETRY) && socketDead)
         if (needReconnect) {
+            lastForegroundAtMs = now
             CloudLog.log("前台恢复: 云端连接疑似失效 phase=$phase，主动重连")
             generation++
             try { mqtt?.disconnect() } catch (_: Exception) {}

@@ -61,6 +61,11 @@ class SessionManager(
     private var pollJob: Job? = null
     private var scope = CoroutineScope(Dispatchers.Main)
 
+    /** 连接计时与自愈控制（防御后台恢复后的重连死循环）。 */
+    private var connectStartedAtMs = 0L
+    private var autoRetryCount = 0
+    private var lastAutoReconnectAtMs = 0L
+
     private val history = ArrayDeque<HistorySample>()
     private val HISTORY_LIMIT = 600
 
@@ -77,6 +82,11 @@ class SessionManager(
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             mainHandler.post {
+                // 只处理当前 gatt 的回调；旧连接的迟到回调直接丢弃
+                if (g !== gatt) {
+                    try { g.close() } catch (_: Exception) {}
+                    return@post
+                }
                 when (newState) {
                     BluetoothProfile.STATE_CONNECTED -> {
                         _snapshot.value = _snapshot.value.copy(phase = Phase.HANDSHAKE, stage = "discoveringServices")
@@ -84,11 +94,25 @@ class SessionManager(
                     }
                     BluetoothProfile.STATE_DISCONNECTED -> {
                         stopPolling()
+                        handshakeTimeout.removeCallbacksAndMessages(null)
+                        handshake = null
+                        try { g.close() } catch (_: Exception) {}
+                        gatt = null
+                        val wasActive = _snapshot.value.phase == Phase.POLLING ||
+                            _snapshot.value.phase == Phase.CONNECTING ||
+                            _snapshot.value.phase == Phase.HANDSHAKE
                         _snapshot.value = _snapshot.value.copy(
                             phase = Phase.IDLE,
                             device = _snapshot.value.device?.copy(connected = false),
-                            lastError = if (_snapshot.value.phase == Phase.POLLING) "连接已断开" else null,
+                            stage = null,
+                            lastError = if (_snapshot.value.phase == Phase.POLLING) "连接已断开" else "连接中断（status=$status）",
                         )
+                        // 自愈：仍选中了设备且失败次数未超限时，延时重试一次；超限则保持 IDLE 供手动重连
+                        if (wasActive && _snapshot.value.device != null && autoRetryCount < 2) {
+                            autoRetryCount++
+                            lastAutoReconnectAtMs = System.currentTimeMillis()
+                            mainHandler.postDelayed({ autoReconnect() }, 1500)
+                        }
                     }
                 }
             }
@@ -96,6 +120,7 @@ class SessionManager(
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             mainHandler.post {
+                if (g !== gatt) return@post
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     _snapshot.value = _snapshot.value.copy(phase = Phase.FAILED, lastError = "服务发现失败")
                     g.close()
@@ -122,13 +147,16 @@ class SessionManager(
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+            if (g !== gatt) return
             val data = characteristic.value ?: return
             mainHandler.post { handleNotification(data) }
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             mainHandler.post {
-                if (_snapshot.value.stage == "startingHandshake" && status == BluetoothGatt.GATT_SUCCESS) {
+                if (g !== gatt) return@post
+                // 服务发现路径已启动过握手时不再重复启动（重复启动会重置握手状态导致卡死）
+                if (_snapshot.value.stage == "startingHandshake" && status == BluetoothGatt.GATT_SUCCESS && handshake == null) {
                     startHandshake(g)
                 }
             }
@@ -202,8 +230,9 @@ class SessionManager(
     // ---- Connecting ----
 
     @SuppressLint("MissingPermission")
-    fun connect(device: DeviceInfo) {
+    fun connect(device: DeviceInfo, automatic: Boolean = false) {
         stopPolling()
+        if (!automatic) autoRetryCount = 0
         if (demo || device.mock) {
             startDemoSession(device)
             return
@@ -218,7 +247,38 @@ class SessionManager(
             device = device.copy(connected = false),
             lastError = null,
         )
-        gatt = bleDevice.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        connectStartedAtMs = System.currentTimeMillis()
+        val g = bleDevice.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        gatt = g
+        if (g != null) {
+            // 连接超时兑底：GATT 133 等静默失败时不会再有回调，避免永远停在 CONNECTING
+            mainHandler.postDelayed({
+                if (gatt === g && (_snapshot.value.phase == Phase.CONNECTING || _snapshot.value.phase == Phase.HANDSHAKE)) {
+                    if (System.currentTimeMillis() - connectStartedAtMs >= 15_000) {
+                        try { g.disconnect(); g.close() } catch (_: Exception) {}
+                        if (gatt === g) gatt = null
+                        stopPolling()
+                        handshakeTimeout.removeCallbacksAndMessages(null)
+                        handshake = null
+                        _snapshot.value = _snapshot.value.copy(phase = Phase.IDLE, stage = null, lastError = "连接超时（设备无响应）")
+                        if (_snapshot.value.device != null && autoRetryCount < 2) {
+                            autoRetryCount++
+                            lastAutoReconnectAtMs = System.currentTimeMillis()
+                            mainHandler.postDelayed({ autoReconnect() }, 1500)
+                        }
+                    }
+                }
+            }, 15_000)
+        }
+    }
+
+    /** 仅用于自动重连（携带冷却，防止连环触发）。 */
+    private fun autoReconnect() {
+        if (System.currentTimeMillis() - lastAutoReconnectAtMs < 1200) return
+        val device = _snapshot.value.device ?: return
+        if (_snapshot.value.phase != Phase.IDLE) return
+        lastAutoReconnectAtMs = System.currentTimeMillis()
+        connect(device, automatic = true)
     }
 
     private fun startDemoSession(device: DeviceInfo) {
@@ -246,6 +306,7 @@ class SessionManager(
     }
 
     private fun startHandshake(g: BluetoothGatt) {
+        handshakeTimeout.removeCallbacksAndMessages(null)
         val clientId = java.util.UUID.randomUUID().toString().replace("-", "")
         handshake = A2687Handshake(HandshakeConfig(clientId = clientId))
         drainHandshakeQueue(g)
@@ -254,6 +315,7 @@ class SessionManager(
     private val handshakeTimeout = android.os.Handler(android.os.Looper.getMainLooper())
 
     private fun drainHandshakeQueue(g: BluetoothGatt) {
+        if (g !== gatt) return
         val h = handshake ?: return
         var frame = h.nextFrame()
         var guard = 0
@@ -308,6 +370,7 @@ class SessionManager(
 
     private fun applyTelemetry(tel: ChargerTelemetry, mock: Boolean) {
         lastTelemetryAtMs = System.currentTimeMillis()
+        autoRetryCount = 0
         if (!tel.hasPortData) return
         val ports = tel.ports.map { p ->
             PortState(
@@ -375,9 +438,18 @@ class SessionManager(
                     writeFrame(g, trigger)
                 }
                 delay(pollSeconds * 1000L)
-                // 看门狗：长时间收不到遥测说明连接已静默失效（如后台冻结后 socket 半开），主动重连
+                // 看门狗：长时间收不到遥测说明连接已静默失效（如后台冻结后 socket 半开）
                 if (System.currentTimeMillis() - lastTelemetryAtMs > 45_000) {
-                    mainHandler.post { reconnect() }
+                    mainHandler.post {
+                        if (autoRetryCount < 2) {
+                            autoRetryCount++
+                            reconnect()
+                        } else {
+                            // 超限：停下自动重连，回到 IDLE 供用户手动重连，避免无限循环
+                            disconnect()
+                            _snapshot.value = _snapshot.value.copy(lastError = "连接已失效，请重新连接")
+                        }
+                    }
                     return@launch
                 }
             }
@@ -391,6 +463,7 @@ class SessionManager(
 
     fun disconnect() {
         stopPolling()
+        handshakeTimeout.removeCallbacksAndMessages(null)
         handshake = null
         reassembler.reset()
         history.clear()
@@ -413,6 +486,11 @@ class SessionManager(
 
     fun reconnect() {
         val device = _snapshot.value.device ?: return
+        val now = System.currentTimeMillis()
+        // 冷却：连接/握手进行中且在 6 秒内刚发起过重连时忽略，避免反复 onResume 连环杀死进行中的连接
+        if (now - lastAutoReconnectAtMs < 6_000 &&
+            (_snapshot.value.phase == Phase.CONNECTING || _snapshot.value.phase == Phase.HANDSHAKE)) return
+        lastAutoReconnectAtMs = now
         disconnect()
         connect(device)
     }
@@ -427,7 +505,12 @@ class SessionManager(
         if (demo) return
         val device = _snapshot.value.device ?: return
         when (_snapshot.value.phase) {
-            Phase.CONNECTING, Phase.HANDSHAKE, Phase.RECONNECTING -> mainHandler.post { reconnect() }
+            Phase.CONNECTING, Phase.HANDSHAKE, Phase.RECONNECTING -> {
+                // 仅在连接明显卡死（超过 12 秒无任何进展）时才打断，否则让它自然完成
+                if (System.currentTimeMillis() - connectStartedAtMs > 12_000) {
+                    mainHandler.post { reconnect() }
+                }
+            }
             Phase.POLLING -> {
                 if (System.currentTimeMillis() - lastTelemetryAtMs > 45_000) {
                     mainHandler.post { reconnect() }

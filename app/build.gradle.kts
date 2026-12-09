@@ -12,9 +12,9 @@ android {
         applicationId = "com.beitmiy.rtcharging"
         minSdk = 26
         targetSdk = 35
-        versionCode = 85
-        versionName = "0.11.2"
-        buildConfigField("String", "VERSION_NAME", "\"0.11.2\"")
+        versionCode = 86
+        versionName = "0.11.3"
+        buildConfigField("String", "VERSION_NAME", "\"0.11.3\"")
     }
 
     buildTypes {
