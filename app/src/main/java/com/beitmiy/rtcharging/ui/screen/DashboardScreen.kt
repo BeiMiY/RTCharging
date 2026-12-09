@@ -42,7 +42,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
@@ -368,6 +370,51 @@ private fun YAxisScaleLabels(labels: List<String>) {
     }
 }
 
+/**
+ * 端口类型小图标：C 口 = 竖直实心圆角胶囊（USB-C），A 口 = 横向描边圆角胶囊带左侧舌片（USB-A）。
+ */
+@Composable
+private fun PortTypeIcon(portName: String) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    androidx.compose.foundation.Canvas(modifier = Modifier.size(16.dp)) {
+        if (portName.startsWith("C", ignoreCase = true)) {
+            // USB-C：竖直实心胶囊，宽 5dp、高 14dp，圆角 = 宽度一半
+            val w = 5.dp.toPx()
+            val h = 14.dp.toPx()
+            val left = (size.width - w) / 2f
+            val top = (size.height - h) / 2f
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(left, top),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(w / 2f, w / 2f),
+            )
+        } else {
+            // USB-A：横向描边胶囊，宽 14dp、高 7dp，圆角 = 高度一半，左侧带实心舌片
+            val w = 14.dp.toPx()
+            val h = 7.dp.toPx()
+            val left = (size.width - w) / 2f
+            val top = (size.height - h) / 2f
+            val stroke = 1.5.dp.toPx()
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(left, top),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(h / 2f, h / 2f),
+                style = Stroke(width = stroke),
+            )
+            // 舌片：从左内壁向右伸出，长约 5dp，垂直居中
+            val tongueLen = 5.dp.toPx()
+            val tongueH = 1.6.dp.toPx()
+            drawRect(
+                color = color,
+                topLeft = Offset(left + stroke / 2f, (size.height - tongueH) / 2f),
+                size = Size(tongueLen, tongueH),
+            )
+        }
+    }
+}
+
 @Composable
 private fun PortPlaceholderRow(name: String) {
     Row(
@@ -376,7 +423,11 @@ private fun PortPlaceholderRow(name: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PortTypeIcon(name)
+                Spacer(Modifier.width(6.dp))
+                Text(name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+            }
             Text(
                 "未连接",
                 style = MaterialTheme.typography.bodySmall,
@@ -396,7 +447,11 @@ private fun PortPowerRow(port: com.beitmiy.rtcharging.session.PortState) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PortTypeIcon(port.port)
+                Spacer(Modifier.width(6.dp))
+                Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
             val params = buildString {
                 if (isActive) {
                     append("%.2f V · %.2f A · %.2f W".format(port.voltage, port.current, port.power))
@@ -457,6 +512,8 @@ private fun CloudPortPowerRow(port: com.beitmiy.rtcharging.cloudsession.CloudPor
         Column(modifier = Modifier.weight(1f)) {
             // 端口名 + 品牌标签 + 协议标签（带功率）同一行
             Row(verticalAlignment = Alignment.CenterVertically) {
+                PortTypeIcon(port.port)
+                Spacer(Modifier.width(6.dp))
                 Text(port.port, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 if (isActive && brandName != null) {
                     Spacer(Modifier.width(4.dp))
