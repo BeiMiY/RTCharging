@@ -24,10 +24,11 @@ import kotlinx.coroutines.launch
 
 class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
 
+    private val initialPrefs = Preferences.load(app)
     private val energyService = EnergyService(
         store = EnergyStore.forBaseDir(app),
-        initialPricePerKWh = 0.0,
-        initialCurrency = "CNY",
+        initialPricePerKWh = initialPrefs.energyPricePerKWh,
+        initialCurrency = initialPrefs.energyCurrencyCode,
     )
     private val sessionManager = SessionManager(
         context = app,
@@ -55,12 +56,25 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             sessionManager.snapshot.collect {
+                // 能耗台账跟随当前活跃设备：BLE 优先，其次云端
+                if (it.phase == com.beitmiy.rtcharging.session.Phase.POLLING) {
+                    energyService.setDeviceContext("A2687", listOf("C1", "C2", "C3"), 160.0)
+                } else if (cloudEngine.snapshot.value.phase == CloudPhase.MONITORING) {
+                    energyService.setDeviceContext("A2345", listOf("C1", "C2", "C3", "C4", "A1", "A2"), 250.0)
+                }
                 _energySummary.value = energyService.summary()
                 _report.value?.let { energyService.report(it.range).let { _report.value = it } }
             }
         }
         viewModelScope.launch {
             cloudEngine.snapshot.collect {
+                if (sessionManager.snapshot.value.phase != com.beitmiy.rtcharging.session.Phase.POLLING) {
+                    if (it.phase == CloudPhase.MONITORING) {
+                        energyService.setDeviceContext("A2345", listOf("C1", "C2", "C3", "C4", "A1", "A2"), 250.0)
+                    } else {
+                        energyService.setDeviceContext("A2687", listOf("C1", "C2", "C3"), 160.0)
+                    }
+                }
                 _energySummary.value = energyService.summary()
                 _report.value?.let { energyService.report(it.range).let { _report.value = it } }
             }
@@ -104,7 +118,26 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
         energyService.clearAll()
         refreshReport()
     }
-    fun exportEnergy(format: String): ByteArray? = energyService.export(format)
+    fun exportEnergy(format: String): String? {
+        val bytes = energyService.export(format) ?: return null
+        return try {
+            val dir = java.io.File(getApplication<Application>().getExternalFilesDir(null), "exports").also { it.mkdirs() }
+            val stamp = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(java.time.LocalDateTime.now())
+            val file = java.io.File(dir, "energy-$stamp.${format.lowercase()}")
+            file.writeBytes(bytes)
+            file.absolutePath
+        } catch (e: Exception) {
+            android.util.Log.e("RTCharging", "export failed", e)
+            null
+        }
+    }
+
+    fun setEnergyPrefs(pricePerKWh: Double, currencyCode: String) {
+        energyService.pricePerKWh = pricePerKWh
+        energyService.currencyCode = currencyCode
+        setPrefs(_prefs.value.copy(energyPricePerKWh = pricePerKWh, energyCurrencyCode = currencyCode))
+        refreshReport()
+    }
 
     fun fetchReport(range: EnergyRange) {
         viewModelScope.launch {

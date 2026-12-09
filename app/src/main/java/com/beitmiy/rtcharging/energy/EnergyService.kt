@@ -89,6 +89,17 @@ class EnergyService(
     private var book: EnergyHistory? = null
     private var saveScheduled = false
 
+    /** 当前显示台账的设备上下文（型号/端口标签/额定功率），跟随活跃连接切换。 */
+    private var product = "A2687"
+    private var portLabels: List<String> = listOf("C1", "C2", "C3")
+    private var ratedWattsValue = 160.0
+
+    fun setDeviceContext(p: String, labels: List<String>, rated: Double) {
+        product = p
+        portLabels = labels
+        ratedWattsValue = rated
+    }
+
     val isDemo: Boolean get() = demo
 
     var pricePerKWh: Double
@@ -133,15 +144,15 @@ class EnergyService(
                 wh = s.energyWh,
                 cost = estimatedCost(s.energyWh),
                 currency = currency,
-                perPort = PORT_SLOTS.map { s.perPortWh[it] }.toDoubleArray(),
+                perPort = portLabels.map { s.perPortWh[slotOf(it)] }.toDoubleArray(),
             )
         }
         return EnergySummary(
             hasActiveSession = h.activeSession() != null,
             ephemeral = demo,
             revision = h.revision(),
-            product = "A2687",
-            ports = listOf("C1", "C2", "C3"),
+            product = product,
+            ports = portLabels,
             scopes = scopes,
         )
     }
@@ -154,9 +165,9 @@ class EnergyService(
         val week = cal.weekInterval(now)
         var rep = EnergyReport(
             range = range,
-            product = "A2687",
-            ports = listOf("C1", "C2", "C3"),
-            ratedWatts = 160.0,
+            product = product,
+            ports = portLabels,
+            ratedWatts = ratedWattsValue,
             nowMs = now.toEpochMilli(),
             rangeStartMs = null,
             weekStartMs = week.start.toEpochMilli(),
@@ -261,7 +272,11 @@ class EnergyService(
         if (!demo) saveNow()
     }
 
-    private val PORT_SLOTS = listOf(0, 1, 2)
+    private val PORT_SLOTS = listOf(0, 1, 2, 3, 4, 5)
+
+    /** 端口标签 -> PerPortWh 槽位（C1..C4, A1, A2）。 */
+    private fun slotOf(label: String): Int =
+        listOf("C1", "C2", "C3", "C4", "A1", "A2").indexOf(label).coerceAtLeast(0)
 
     private fun rangeStart(range: EnergyRange, now: Instant): Instant? = when (range) {
         EnergyRange.DAY -> cal.startOfDay(now)
