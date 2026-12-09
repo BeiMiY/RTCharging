@@ -345,15 +345,13 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                     // 最新点圆点
                                     val lastPoint = points.last()
                                     drawCircle(primaryColor, radius = 3.dp.toPx(), center = Offset(xOf(lastPoint.first), yOf(lastPoint.second)))
-                                    // 时间刻度：按真实钟表时间对齐（参考 Windows 版 timeTicks）
-                                    val shortSpan = (t1 - t0) < 150_000
-                                    val desired = if (shortSpan) 3 else 4
-                                    val ticks = timeTicks(t0, t1, desired)
+                                    // 时间刻度：按真实钟表时间对齐，分钟级 HH:MM 标签（与 Windows 版五分钟间隔一致）
+                                    val ticks = timeTicks(t0, t1, 4)
                                     ticks.forEach { tick ->
                                         val x = xOf(tick)
                                         // 刻度短线
                                         drawLine(gridColor, Offset(x, plotH), Offset(x, plotH + 3.dp.toPx()), strokeWidth = 1.dp.toPx())
-                                        val label = clockLabel(tick, shortSpan)
+                                        val label = clockLabel(tick)
                                         val measured = textMeasurer.measure(label, tickStyle)
                                         val textX = (x - measured.size.width / 2f).coerceIn(0f, plotW - measured.size.width)
                                         drawText(
@@ -382,10 +380,11 @@ fun DashboardScreen(vm: RTChargingViewModel) {
 }
 
 /**
- * 时间刻度计算，移植自 Windows 版 overview.js 的 timeTicks：
- * 步长从 TIME_STEPS 中选最小能让刻度数不超过 desired 的值，并对齐到本地钟表时间。
+ * 时间刻度计算，参考 Windows 版 overview.js 的 timeTicks：
+ * 步长从 TIME_STEPS 中选最小能让刻度数不超过 desired 的值，并对齐到本地钟表时间（整分）。
+ * 最小步长 1 分钟，标签始终为 HH:MM 格式。
  */
-private val TIME_STEPS_SEC = listOf(1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600)
+private val TIME_STEPS_SEC = listOf(60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600)
 
 private fun timeTicks(startMs: Long, endMs: Long, desired: Int): List<Long> {
     val spanSec = (endMs - startMs) / 1000.0
@@ -403,14 +402,12 @@ private fun timeTicks(startMs: Long, endMs: Long, desired: Int): List<Long> {
 }
 
 /**
- * 刻度标签：短跨度（<2.5 分钟）显示 HH:MM:SS，否则 HH:MM，与 Windows 版 clock() 一致。
+ * 刻度标签：HH:MM 24 小时制，与 Windows 版五分钟间隔刻度（如 10:05、10:10）一致。
  */
-private fun clockLabel(ms: Long, withSeconds: Boolean): String {
+private fun clockLabel(ms: Long): String {
     val cal = Calendar.getInstance()
     cal.timeInMillis = ms
-    val hh = "%02d".format(cal.get(Calendar.HOUR_OF_DAY))
-    val mm = "%02d".format(cal.get(Calendar.MINUTE))
-    return if (withSeconds) "$hh:$mm:${"%02d".format(cal.get(Calendar.SECOND))}" else "$hh:$mm"
+    return "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
 }
 
 /**
