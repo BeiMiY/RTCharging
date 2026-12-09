@@ -74,6 +74,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beitmiy.rtcharging.energy.EnergyRange
+import com.beitmiy.rtcharging.energy.EnergyRangeSummary
 import com.beitmiy.rtcharging.energy.EnergyRecord
 import com.beitmiy.rtcharging.energy.EnergyReport
 import com.beitmiy.rtcharging.session.HistorySample
@@ -205,26 +206,20 @@ fun EnergyScreen(vm: RTChargingViewModel) {
             }
         }
 
-        if (r == null) {
-            item { EnergyCard { Column(Modifier.padding(24.dp).fillMaxWidth()) { Text("加载中…", style = MaterialTheme.typography.bodyMedium) } } }
-        } else if (r.periods.isEmpty() && r.sessions.isEmpty()) {
-            item { EnergyEmptyCard(range) }
-        } else {
-            item { EnergySummaryCard(r, range, snapshot, cloud, prefs) { showRateSheet = true } }
+        // 排版固定化：所有卡片常驻显示，无数据时展示占位内容（与仪表盘一致）
+        val shown = r ?: placeholderReport(range, cloud)
+        item { EnergySummaryCard(shown, range, snapshot, cloud, prefs) { showRateSheet = true } }
+        item { EnergyTrendCard(shown, range, vm, snapshot, cloud) }
+        item { PortMixCard(shown) }
+        item { LoadProfileCard(shown, range, snapshot) }
+        item { SessionLedgerCard(shown, visibleLimit) { visibleLimit += 16 } }
+        if (!shown.ephemeral && shown.archivedSessionCount > 0) {
             item {
-                EnergyTrendCard(r, range, vm, snapshot, cloud)
-            }
-            item { PortMixCard(r) }
-            item { LoadProfileCard(r, range, snapshot) }
-            item { SessionLedgerCard(r, visibleLimit) { visibleLimit += 16 } }
-            if (!r.ephemeral && r.archivedSessionCount > 0) {
-                item {
-                    Text(
-                        "更早的 ${r.archivedSessionCount} 段旅程已折叠，只保留计数。",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    "更早的 ${shown.archivedSessionCount} 段旅程已折叠，只保留计数。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -285,23 +280,36 @@ private fun EnergyCard(content: @Composable () -> Unit) {
     }
 }
 
-// ---- 空状态 ---------------------------------------------------------------------
+// ---- 空报告占位（排版固定化：无数据时也用零值展示完整布局） --------------------
 
-@Composable
-private fun EnergyEmptyCard(range: EnergyRange) {
-    EnergyCard {
-        Column(
-            Modifier.padding(28.dp).fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(Icons.Filled.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (range == EnergyRange.SESSION) "本次统计尚未开始" else "该时段还没有能耗记录",
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-    }
+private fun placeholderReport(range: EnergyRange, cloud: com.beitmiy.rtcharging.cloudsession.CloudSnapshot): EnergyReport {
+    val isCloud = cloud.selectedDevice != null && cloud.phase != com.beitmiy.rtcharging.cloudsession.CloudPhase.IDLE
+    val now = System.currentTimeMillis()
+    val today = startOfDay(now)
+    val dow = Instant.ofEpochMilli(now).atZone(ZONE).dayOfWeek.value - 1
+    val weekStart = today - dow * 86_400_000L
+    return EnergyReport(
+        range = range,
+        product = if (isCloud) "A2345" else "A2687",
+        ports = if (isCloud) listOf("C1", "C2", "C3", "C4", "A1", "A2") else listOf("C1", "C2", "C3"),
+        ratedWatts = if (isCloud) 250.0 else 160.0,
+        nowMs = now,
+        rangeStartMs = null,
+        weekStartMs = weekStart,
+        weekEndMs = weekStart + 7 * 86_400_000L,
+        summary = EnergyRangeSummary(
+            energyWh = 0.0,
+            activeSeconds = 0.0,
+            peakWatts = 0.0,
+            averageWatts = 0.0,
+            perPortWh = DoubleArray(6),
+            sessionCount = 0,
+        ),
+        periods = emptyList(),
+        sessions = emptyList(),
+        exportable = false,
+        canClear = false,
+    )
 }
 
 // ---- 里程总览 -------------------------------------------------------------------
@@ -677,9 +685,9 @@ private fun EnergyTrendCard(
 
 @Composable
 private fun ChartEmpty(text: String) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
+        modifier = Modifier.fillMaxWidth().height(220.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -968,7 +976,10 @@ private fun PortMixCard(r: EnergyReport) {
             Text("累计能量占比", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             if (r.summary.energyWh <= 0) {
-                Text("暂无端口能量", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // 占位：空环 + 提示，保持卡片高度稳定
+                Box(Modifier.fillMaxWidth().height(104.dp), contentAlignment = Alignment.Center) {
+                    Text("暂无端口能量", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Donut(baseColor, r, Modifier.size(104.dp))
@@ -1047,25 +1058,22 @@ private fun LoadProfileCard(r: EnergyReport, range: EnergyRange, snapshot: com.b
             Text("负载分布", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("各功率档位的累计时长", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
-            if (bands.all { it.second <= 0.0 }) {
-                Text("尚无负载样本", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                bands.forEach { (label, seconds, opacity) ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(72.dp))
-                        Box(Modifier.weight(1f).height(10.dp).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(5.dp))) {
-                            if (seconds > 0) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth((seconds / ceiling).toFloat().coerceIn(0.03f, 1f))
-                                        .height(10.dp)
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = opacity), RoundedCornerShape(5.dp)),
-                                )
-                            }
+            // 固定排版：四档始终列出，无数据时显示 —
+            bands.forEach { (label, seconds, opacity) ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(72.dp))
+                    Box(Modifier.weight(1f).height(10.dp).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(5.dp))) {
+                        if (seconds > 0) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth((seconds / ceiling).toFloat().coerceIn(0.03f, 1f))
+                                    .height(10.dp)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = opacity), RoundedCornerShape(5.dp)),
+                            )
                         }
-                        Spacer(Modifier.width(8.dp))
-                        Text(compactDuration(seconds), style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(64.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Text(compactDuration(seconds), style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(64.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 }
             }
         }
