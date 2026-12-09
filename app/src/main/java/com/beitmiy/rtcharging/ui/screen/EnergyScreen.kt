@@ -369,9 +369,9 @@ private fun EnergySummaryCard(r: EnergyReport, range: EnergyRange, snapshot: com
             }
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-            Spacer(Modifier.height(10.dp))
-            // 洞察行
-            InsightRail(baseColor, r, slots, prefs, onRate)
+            Spacer(Modifier.height(12.dp))
+            // 洞察行：2×2 网格，避免窄屏拥挤
+            InsightGrid(baseColor, r, slots, prefs, onRate)
         }
     }
 }
@@ -385,7 +385,7 @@ private fun MetricItem(label: String, value: String) {
 }
 
 @Composable
-private fun InsightRail(baseColor: Color, r: EnergyReport, slots: List<Int>, prefs: com.beitmiy.rtcharging.prefs.Preferences, onRate: () -> Unit) {
+private fun InsightGrid(baseColor: Color, r: EnergyReport, slots: List<Int>, prefs: com.beitmiy.rtcharging.prefs.Preferences, onRate: () -> Unit) {
     // 主力端口
     var dominant = "暂无"
     if (r.summary.energyWh > 0 && slots.isNotEmpty()) {
@@ -400,27 +400,32 @@ private fun InsightRail(baseColor: Color, r: EnergyReport, slots: List<Int>, pre
     val perSession = if (r.summary.sessionCount > 0) shortEnergy(r.summary.energyWh / r.summary.sessionCount) else "暂无"
     val amount = estimatedCost(prefs.energyPricePerKWh, r.summary.energyWh)
     val cost = if (amount == null) "设置电价" else formattedCurrency(amount, prefs.energyCurrencyCode)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        InsightItem(Icons.Filled.Bolt, "主力端口", dominant)
-        InsightItem(Icons.Filled.Bolt, "最高负载", "%.1f W".format(r.summary.peakWatts))
-        InsightItem(Icons.Filled.AccessTime, "每段平均", perSession)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clickable(onClick = onRate),
-        ) {
-            InsightItem(Icons.Filled.Payments, "估算电费", cost)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            InsightItem(Icons.Filled.Bolt, "主力端口", dominant)
+            InsightItem(Icons.Filled.Bolt, "最高负载", "%.1f W".format(r.summary.peakWatts))
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            InsightItem(Icons.Filled.AccessTime, "每段平均", perSession)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable(onClick = onRate),
+            ) {
+                InsightItem(Icons.Filled.Payments, "估算电费", cost)
+            }
         }
     }
 }
 
 @Composable
 private fun InsightItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(8.dp))
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Spacer(Modifier.height(2.dp))
+            Text(value, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
         }
     }
 }
@@ -594,14 +599,18 @@ private fun EnergyTrendCard(
             }
             if (isSession) {
                 Spacer(Modifier.height(8.dp))
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                // 端口选择：横向滚动 Chip 行，避免 7 个选项挤压换行
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     val items: List<Pair<Int?, String>> = listOf(null to "总输出") + r.ports.map { portSlot(it) to it }
-                    items.forEachIndexed { i, (slot, title) ->
-                        SegmentedButton(
+                    items.forEach { (slot, title) ->
+                        FilterChip(
                             selected = selectedPort == slot,
                             onClick = { selectedPort = slot; selectedAt = null },
-                            shape = SegmentedButtonDefaults.itemShape(i, items.size),
-                        ) { Text(title, style = MaterialTheme.typography.labelSmall) }
+                            label = { Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                        )
                     }
                 }
             }
