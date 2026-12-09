@@ -44,8 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
@@ -371,46 +374,51 @@ private fun YAxisScaleLabels(labels: List<String>) {
 }
 
 /**
- * 端口类型小图标：C 口 = 竖直实心圆角胶囊（USB-C），A 口 = 横向描边圆角胶囊带左侧舌片（USB-A）。
+ * 端口类型小图标，矢量定义直接移植自 Windows 版：
+ * - C 口：cable-connector（竖直 USB-C 插头，viewBox 0 0 16 16，实心：机身圆角矩形 + 下方尾针）
+ * - A 口：powerplug-side（横躺插头，viewBox 0 0 24 24，描边：左侧两插脚 + 圆头机身 + 右侧线尾）
  */
 @Composable
 private fun PortTypeIcon(portName: String) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     androidx.compose.foundation.Canvas(modifier = Modifier.size(16.dp)) {
         if (portName.startsWith("C", ignoreCase = true)) {
-            // USB-C：竖直实心胶囊，宽 5dp、高 14dp，圆角 = 宽度一半
-            val w = 5.dp.toPx()
-            val h = 14.dp.toPx()
-            val left = (size.width - w) / 2f
-            val top = (size.height - h) / 2f
+            val s = size.width / 16f
+            // <rect x="5.4" y="0.8" width="5.2" height="8.6" rx="1.7"/>
             drawRoundRect(
                 color = color,
-                topLeft = Offset(left, top),
-                size = Size(w, h),
-                cornerRadius = CornerRadius(w / 2f, w / 2f),
+                topLeft = Offset(5.4f * s, 0.8f * s),
+                size = Size(5.2f * s, 8.6f * s),
+                cornerRadius = CornerRadius(1.7f * s, 1.7f * s),
+            )
+            // <rect x="7.2" y="9" width="1.6" height="6.4" rx="0.8"/>
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(7.2f * s, 9.0f * s),
+                size = Size(1.6f * s, 6.4f * s),
+                cornerRadius = CornerRadius(0.8f * s, 0.8f * s),
             )
         } else {
-            // USB-A：横向描边胶囊，宽 14dp、高 7dp，圆角 = 高度一半，左侧带实心舌片
-            val w = 14.dp.toPx()
-            val h = 7.dp.toPx()
-            val left = (size.width - w) / 2f
-            val top = (size.height - h) / 2f
-            val stroke = 1.5.dp.toPx()
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(left, top),
-                size = Size(w, h),
-                cornerRadius = CornerRadius(h / 2f, h / 2f),
-                style = Stroke(width = stroke),
+            val s = size.width / 24f
+            val strokeW = 2f * s
+            // <path d="M2 9h5M2 15h5"/> 左侧两根插脚
+            drawLine(color, Offset(2f * s, 9f * s), Offset(7f * s, 9f * s), strokeWidth = strokeW, cap = StrokeCap.Round)
+            drawLine(color, Offset(2f * s, 15f * s), Offset(7f * s, 15f * s), strokeWidth = strokeW, cap = StrokeCap.Round)
+            // <path d="M7 6h5a6 6 0 0 1 0 12H7z"/> 圆头机身
+            val body = Path()
+            body.moveTo(7f * s, 6f * s)
+            body.lineTo(12f * s, 6f * s)
+            body.arcTo(
+                rect = Rect(left = 6f * s, top = 6f * s, right = 18f * s, bottom = 18f * s),
+                startAngleDegrees = -90f,
+                sweepAngleDegrees = 180f,
+                forceMoveTo = false,
             )
-            // 舌片：从左内壁向右伸出，长约 5dp，垂直居中
-            val tongueLen = 5.dp.toPx()
-            val tongueH = 1.6.dp.toPx()
-            drawRect(
-                color = color,
-                topLeft = Offset(left + stroke / 2f, (size.height - tongueH) / 2f),
-                size = Size(tongueLen, tongueH),
-            )
+            body.lineTo(7f * s, 18f * s)
+            body.close()
+            drawPath(body, color, style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            // <path d="M18 12h4"/> 右侧线尾
+            drawLine(color, Offset(18f * s, 12f * s), Offset(22f * s, 12f * s), strokeWidth = strokeW, cap = StrokeCap.Round)
         }
     }
 }
