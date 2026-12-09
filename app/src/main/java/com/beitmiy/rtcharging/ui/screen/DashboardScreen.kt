@@ -51,7 +51,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import java.util.Calendar
+import java.util.TimeZone
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -220,9 +225,13 @@ fun DashboardScreen(vm: RTChargingViewModel) {
         item {
             val bleHistory = if (snapshot.telemetry != null) snapshot.history else emptyList()
             val cloudHistory = if (cloud.phase == CloudPhase.MONITORING) cloud.history else emptyList()
-            val allValues = bleHistory.map { it.total } + cloudHistory
-            val hasData = allValues.isNotEmpty()
-            val observedPeak = if (hasData) allValues.max().coerceAtLeast(1.0) else 1.0
+            // 合并为按真实时间排序的 (时间戳, 总功率) 序列，X 轴按时间定位（与 Windows 版一致）
+            val points = buildList {
+                bleHistory.forEach { add(it.t to it.total) }
+                cloudHistory.forEach { add(it.t to it.total) }
+            }.sortedBy { it.first }
+            val hasData = points.isNotEmpty()
+            val observedPeak = if (hasData) points.maxOf { it.second }.coerceAtLeast(1.0) else 1.0
             val scalePreference = prefs.a2687PowerChartMaximum
             val effectiveMax: Double = if (scalePreference == 0) {
                 // 自动量程：选最小覆盖值
@@ -274,12 +283,16 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    // 图表区（常驻骨架）：左 Y 轴刻度列 + 右坐标系统，未连接时仅无曲线
+                    // 图表区（常驻骨架）：左 Y 轴刻度列 + 右坐标系统 + 底部时间刻度
+                    // X 轴为真实时间轴（保留最近十分钟数据，参考 Windows 版）
                     val primaryColor = MaterialTheme.colorScheme.primary
                     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    val hasCurve = hasData && allValues.size > 1
-                    Row(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+                    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    val hasCurve = hasData && points.size > 1
+                    val textMeasurer = rememberTextMeasurer()
+                    val tickStyle = TextStyle(fontSize = 9.sp, color = tickColor)
+                    Row(modifier = Modifier.fillMaxWidth().height(180.dp)) {
                         // Y 轴刻度标签列（最左）：量程五等分（6 条刻度线），标签中心与网格线精确对齐
                         YAxisScaleLabels(
                             labels = (0..5).map { i ->
@@ -290,8 +303,9 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         // 坐标系：占满剩余宽度
                         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
+                                val labelAreaH = 18.dp.toPx()
                                 val plotW = size.width
-                                val plotH = size.height
+                                val plotH = size.height - labelAreaH
                                 // 横向网格线：量程五等分共 6 条
                                 val gridSteps = 5
                                 (0..gridSteps).forEach { i ->
@@ -304,25 +318,51 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                 // X 轴横线（下）
                                 drawLine(axisColor, Offset(0f, plotH), Offset(plotW, plotH), strokeWidth = 2.dp.toPx())
                                 if (hasCurve) {
+                                    val t0 = points.first().first
+                                    val t1 = points.last().first
+                                    val span = (t1 - t0).coerceAtLeast(1L)
+                                    fun xOf(t: Long) = ((t - t0).toFloat() / span) * plotW
+                                    fun yOf(v: Double) = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
                                     // 曲线下方渐变面积填充
                                     val fillPath = Path()
-                                    allValues.forEachIndexed { i, v ->
-                                        val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                        val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                    points.forEachIndexed { i, (t, v) ->
+                                        val x = xOf(t)
+                                        val y = yOf(v)
                                         if (i == 0) fillPath.moveTo(x, y) else fillPath.lineTo(x, y)
                                     }
-                                    fillPath.lineTo(plotW, plotH)
-                                    fillPath.lineTo(0f, plotH)
+                                    fillPath.lineTo(xOf(t1), plotH)
+                                    fillPath.lineTo(xOf(t0), plotH)
                                     fillPath.close()
                                     drawPath(fillPath, primaryColor.copy(alpha = 0.15f))
                                     // 数据曲线
                                     val path = Path()
-                                    allValues.forEachIndexed { i, v ->
-                                        val x = ((i.toFloat() / (allValues.size - 1)) * plotW).toFloat()
-                                        val y = (plotH - (v / effectiveMax).toFloat() * plotH).toFloat()
+                                    points.forEachIndexed { i, (t, v) ->
+                                        val x = xOf(t)
+                                        val y = yOf(v)
                                         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                                     }
                                     drawPath(path, primaryColor, style = Stroke(width = 4.dp.toPx()))
+                                    // 最新点圆点
+                                    val lastPoint = points.last()
+                                    drawCircle(primaryColor, radius = 3.dp.toPx(), center = Offset(xOf(lastPoint.first), yOf(lastPoint.second)))
+                                    // 时间刻度：按真实钟表时间对齐（参考 Windows 版 timeTicks）
+                                    val shortSpan = (t1 - t0) < 150_000
+                                    val desired = if (shortSpan) 3 else 4
+                                    val ticks = timeTicks(t0, t1, desired)
+                                    ticks.forEach { tick ->
+                                        val x = xOf(tick)
+                                        // 刻度短线
+                                        drawLine(gridColor, Offset(x, plotH), Offset(x, plotH + 3.dp.toPx()), strokeWidth = 1.dp.toPx())
+                                        val label = clockLabel(tick, shortSpan)
+                                        val measured = textMeasurer.measure(label, tickStyle)
+                                        val textX = (x - measured.size.width / 2f).coerceIn(0f, plotW - measured.size.width)
+                                        drawText(
+                                            textMeasurer,
+                                            label,
+                                            topLeft = Offset(textX, plotH + 4.dp.toPx()),
+                                            style = tickStyle,
+                                        )
+                                    }
                                 }
                             }
                             if (!hasCurve) {
@@ -339,6 +379,38 @@ fun DashboardScreen(vm: RTChargingViewModel) {
             }
         }
     }
+}
+
+/**
+ * 时间刻度计算，移植自 Windows 版 overview.js 的 timeTicks：
+ * 步长从 TIME_STEPS 中选最小能让刻度数不超过 desired 的值，并对齐到本地钟表时间。
+ */
+private val TIME_STEPS_SEC = listOf(1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600)
+
+private fun timeTicks(startMs: Long, endMs: Long, desired: Int): List<Long> {
+    val spanSec = (endMs - startMs) / 1000.0
+    val stepSec = TIME_STEPS_SEC.firstOrNull { spanSec / it <= desired } ?: TIME_STEPS_SEC.last()
+    val stepMs = stepSec * 1000L
+    // 等价于 JS 的 new Date(start).getTimezoneOffset() * 60000（西半球为正）
+    val offset = -TimeZone.getDefault().getOffset(startMs).toLong()
+    val ticks = mutableListOf<Long>()
+    var v = ((startMs - offset + stepMs - 1) / stepMs) * stepMs + offset
+    while (v <= endMs) {
+        ticks.add(v)
+        v += stepMs
+    }
+    return ticks
+}
+
+/**
+ * 刻度标签：短跨度（<2.5 分钟）显示 HH:MM:SS，否则 HH:MM，与 Windows 版 clock() 一致。
+ */
+private fun clockLabel(ms: Long, withSeconds: Boolean): String {
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = ms
+    val hh = "%02d".format(cal.get(Calendar.HOUR_OF_DAY))
+    val mm = "%02d".format(cal.get(Calendar.MINUTE))
+    return if (withSeconds) "$hh:$mm:${"%02d".format(cal.get(Calendar.SECOND))}" else "$hh:$mm"
 }
 
 /**

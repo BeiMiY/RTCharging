@@ -48,6 +48,12 @@ data class CloudPortState(
     val deviceBrand: Int? = null,
 )
 
+/** 云端功率历史点：时间戳 + 总功率（V×I），用于图表 X 轴真实时间定位。 */
+data class CloudHistoryPoint(
+    val t: Long,
+    val total: Double,
+)
+
 /** The immutable snapshot published to the UI. */
 data class CloudSnapshot(
     val phase: CloudPhase = CloudPhase.IDLE,
@@ -57,7 +63,7 @@ data class CloudSnapshot(
     val selectedDevice: BoundDevice? = null,
     val telemetry: List<CloudPortState> = emptyList(),
     val totalPower: Double = 0.0,
-    val history: List<Double> = emptyList(),
+    val history: List<CloudHistoryPoint> = emptyList(),
     val isStale: Boolean = false,
     val isDemo: Boolean = false,
     val signedIn: Boolean = false,
@@ -84,8 +90,13 @@ class CloudSessionEngine(
     private var currentDevice: BoundDevice? = null
     private var currentAuth: AnkerAuthentication? = null
     private var generation = 0L
-    private val history = ArrayDeque<Double>()
-    private val HISTORY_LIMIT = 180
+    private val history = ArrayDeque<CloudHistoryPoint>()
+    private val HISTORY_LIMIT = 600
+
+    companion object {
+        /** 图表历史窗口：与 Windows 版一致，保留最近十分钟数据。 */
+        private const val HISTORY_WINDOW_MS = 10L * 60 * 1000
+    }
 
     private var reassemblerForDevice = A2345Reassembler()
 
@@ -349,8 +360,11 @@ class CloudSessionEngine(
         // Record energy
         lastMessageAtMs = now.toEpochMilli()
         energyService.record(now.toEpochMilli(), totalPower, perPortWatts, mock = false)
-        // Update history
-        history.addLast(totalPower)
+        // Update history：仅保留最近十分钟（与 Windows 版口径一致）
+        val nowMs = now.toEpochMilli()
+        history.addLast(CloudHistoryPoint(nowMs, totalPower))
+        val cutoff = nowMs - HISTORY_WINDOW_MS
+        while (history.isNotEmpty() && history.first().t < cutoff) history.removeFirst()
         while (history.size > HISTORY_LIMIT) history.removeFirst()
         // Publish snapshot
         _snapshot.value = _snapshot.value.copy(

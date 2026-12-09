@@ -62,7 +62,12 @@ class SessionManager(
     private var scope = CoroutineScope(Dispatchers.Main)
 
     private val history = ArrayDeque<HistorySample>()
-    private val HISTORY_LIMIT = 180
+    private val HISTORY_LIMIT = 600
+
+    companion object {
+        /** 图表历史窗口：与 Windows 版一致，保留最近十分钟数据。 */
+        private const val HISTORY_WINDOW_MS = 10L * 60 * 1000
+    }
 
     /** 最近一次收到遥测的时间戳，用于检测连接静默失效（后台冻结后 socket 半开）。 */
     private var lastTelemetryAtMs: Long = 0L
@@ -337,6 +342,9 @@ class SessionManager(
             perPortCurrent = perPortI,
         )
         history.addLast(sample)
+        // 仅保留最近十分钟（与 Windows 版口径一致）
+        val cutoff = atMs - HISTORY_WINDOW_MS
+        while (history.isNotEmpty() && history.first().t < cutoff) history.removeFirst()
         while (history.size > HISTORY_LIMIT) history.removeFirst()
 
         val telemetryState = TelemetryState(
