@@ -143,10 +143,10 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    // 下半：端口状态条 C1 C2 C3 C4 A1 A2 小圆点
+                    // 下半：端口状态条 C1 C2 C3 C4 A1 A2 小圆点（SpaceBetween 让六个端口间距更宽）
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         allPortNames.forEach { name ->
@@ -159,7 +159,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                                 androidx.compose.foundation.Canvas(Modifier.size(10.dp)) {
                                     drawCircle(color = dotColor, radius = 5.dp.toPx())
                                 }
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(5.dp))
                                 Text(
                                     name,
                                     style = MaterialTheme.typography.bodySmall,
