@@ -145,7 +145,7 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                "%.1f W".format(totalPower),
+                                "%.2f W".format(totalPower),
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.Bold,
                             )
