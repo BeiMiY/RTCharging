@@ -91,24 +91,28 @@ fun DashboardScreen(vm: RTChargingViewModel) {
         }
 
         // ---- 1. 顶部：型号 + 端口数（左）总功率（右）+ 端口状态条（合并为一个卡片）----
+        // 仅在实时连接态（BLE POLLING / 云端 MONITORING）下显示实时值；
+        // 断线/重连期间清空为"刚进 APK"的固定空排版，避免旧数据残留误导。
         item {
-            val totalPower = if (snapshot.telemetry != null && snapshot.telemetry!!.ports.isNotEmpty()) {
+            val bleLive = snapshot.phase == Phase.POLLING
+            val cloudLive = cloud.phase == CloudPhase.MONITORING
+            val totalPower = if (bleLive && snapshot.telemetry != null && snapshot.telemetry!!.ports.isNotEmpty()) {
                 snapshot.telemetry!!.ports.sumOf { it.power }
-            } else if (cloud.phase == CloudPhase.MONITORING) {
+            } else if (cloudLive) {
                 cloud.totalPower
             } else 0.0
-            val activePorts = if (snapshot.telemetry != null) {
+            val activePorts = if (bleLive && snapshot.telemetry != null) {
                 snapshot.telemetry!!.ports.count { it.statusCode != 0 }
-            } else if (cloud.phase == CloudPhase.MONITORING) {
+            } else if (cloudLive) {
                 cloud.telemetry.count { it.statusCode != 0 }
             } else 0
-            val portCount = if (snapshot.telemetry != null) snapshot.telemetry!!.ports.size
-                else if (cloud.phase == CloudPhase.MONITORING) cloud.telemetry.size else 0
-            val isCloud = cloud.phase == CloudPhase.MONITORING || cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY
+            val portCount = if (bleLive && snapshot.telemetry != null) snapshot.telemetry!!.ports.size
+                else if (cloudLive) cloud.telemetry.size else 0
+            val isCloud = cloud.selectedDevice != null && cloud.phase != CloudPhase.IDLE
             val model = if (isCloud) "A2345 (250W)" else "A2687 (160W)"
 
-            val blePorts = snapshot.telemetry?.ports ?: emptyList()
-            val cloudPorts = if (cloud.phase == CloudPhase.MONITORING) cloud.telemetry else emptyList()
+            val blePorts = if (bleLive) snapshot.telemetry?.ports ?: emptyList() else emptyList()
+            val cloudPorts = if (cloudLive) cloud.telemetry else emptyList()
             val allPortNames = listOf("C1", "C2", "C3", "C4", "A1", "A2")
             val activeNames = mutableSetOf<String>()
             blePorts.forEach { if (it.statusCode != 0) activeNames.add(it.port) }
@@ -180,14 +184,17 @@ fun DashboardScreen(vm: RTChargingViewModel) {
                     Text("端口实时功率", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     val blePorts = snapshot.telemetry?.ports
+                    // 仅实时连接态显示数据；断线/重连时回落到占位排版
+                    val bleLive = snapshot.phase == Phase.POLLING && !blePorts.isNullOrEmpty()
+                    val cloudLive = cloud.phase == CloudPhase.MONITORING && cloud.telemetry.isNotEmpty()
                     when {
-                        blePorts != null && blePorts.isNotEmpty() -> {
-                            blePorts.forEachIndexed { index, port ->
+                        bleLive -> {
+                            blePorts!!.forEachIndexed { index, port ->
                                 if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                                 PortPowerRow(port)
                             }
                         }
-                        cloud.telemetry.isNotEmpty() -> {
+                        cloudLive -> {
                             cloud.telemetry.forEachIndexed { index, port ->
                                 if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                                 CloudPortPowerRow(port)
