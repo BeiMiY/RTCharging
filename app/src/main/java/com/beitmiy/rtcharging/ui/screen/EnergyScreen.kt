@@ -409,26 +409,27 @@ private fun InsightGrid(baseColor: Color, r: EnergyReport, slots: List<Int>, pre
     val amount = estimatedCost(prefs.energyPricePerKWh, r.summary.energyWh)
     val cost = if (amount == null) "设置电价" else formattedCurrency(amount, prefs.energyCurrencyCode)
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            InsightItem(Icons.Filled.Bolt, "主力端口", dominant)
-            InsightItem(Icons.Filled.Bolt, "最高负载", "%.1f W".format(r.summary.peakWatts))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            InsightCell(Modifier.weight(1f), Icons.Filled.Bolt, "主力端口", dominant)
+            InsightCell(Modifier.weight(1f), Icons.Filled.Bolt, "最高负载", "%.1f W".format(r.summary.peakWatts))
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            InsightItem(Icons.Filled.AccessTime, "每段平均", perSession)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable(onClick = onRate),
-            ) {
-                InsightItem(Icons.Filled.Payments, "估算电费", cost)
-            }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            InsightCell(Modifier.weight(1f), Icons.Filled.AccessTime, "每段平均", perSession)
+            InsightCell(Modifier.weight(1f).clickable(onClick = onRate), Icons.Filled.Payments, "估算电费", cost)
         }
     }
 }
 
+/** 2×2 网格单元：等宽列、左对齐、图标与文字间距统一，保证两列图标落在同一条竖线上。 */
 @Composable
-private fun InsightItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+private fun InsightCell(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+    Row(modifier = modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+        )
         Spacer(Modifier.width(8.dp))
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
