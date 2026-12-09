@@ -368,12 +368,12 @@ private fun EnergySummaryCard(r: EnergyReport, range: EnergyRange, snapshot: com
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
             Spacer(Modifier.height(12.dp))
-            // 指标格
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                MetricItem("监测时长", durationText(r.summary.activeSeconds))
-                MetricItem("连接旅程", "${r.summary.sessionCount} 段")
-                MetricItem("平均功率", "%.1f".format(r.summary.averageWatts) + " W")
-                MetricItem("峰值功率", "%.1f".format(r.summary.peakWatts) + " W")
+            // 指标格：四等分列、内容居中，列间留白均匀
+            Row(modifier = Modifier.fillMaxWidth()) {
+                MetricItem("监测时长", durationText(r.summary.activeSeconds), Modifier.weight(1f))
+                MetricItem("连接旅程", "${r.summary.sessionCount} 段", Modifier.weight(1f))
+                MetricItem("平均功率", "%.1f".format(r.summary.averageWatts) + " W", Modifier.weight(1f))
+                MetricItem("峰值功率", "%.1f".format(r.summary.peakWatts) + " W", Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
@@ -385,10 +385,11 @@ private fun EnergySummaryCard(r: EnergyReport, range: EnergyRange, snapshot: com
 }
 
 @Composable
-private fun MetricItem(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun MetricItem(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Spacer(Modifier.height(2.dp))
+        Text(value, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
     }
 }
 
