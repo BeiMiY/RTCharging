@@ -6,15 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Link
@@ -31,7 +28,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,16 +38,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.URL
 import org.json.JSONObject
+import java.net.URL
 
+/**
+ * 关于内容（原「关于」页）：应用信息、更新检查、开源链接。
+ * 现已并入设置页面底部显示。
+ */
 @Composable
-fun AboutScreen(vm: RTChargingViewModel) {
+fun AboutSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
@@ -66,12 +64,7 @@ fun AboutScreen(vm: RTChargingViewModel) {
         checking = false
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("关于", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("RTCharging", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -81,7 +74,7 @@ fun AboutScreen(vm: RTChargingViewModel) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("当前版本: ", style = MaterialTheme.typography.bodyMedium)
-                    Text("0.11.13 (versionCode 96)", fontWeight = FontWeight.Bold)
+                    Text("0.11.14 (versionCode 97)", fontWeight = FontWeight.Bold)
                 }
                 Text("支持 A2687 (160W BLE) + A2345 (250W 云端)", style = MaterialTheme.typography.bodySmall)
             }
@@ -184,8 +177,7 @@ private suspend fun checkForUpdates(callback: (UpdateInfo) -> Unit) {
             val tag = json.optString("tag_name", "")
             val notes = json.optString("body", "")
             val htmlUrl = json.optString("html_url", "")
-            // Compare tag (e.g. "v0.2.6") with current versionName ("0.2.6")
-            val currentVersion = "0.11.13"
+            val currentVersion = "0.11.14"
             val latestTagClean = tag.removePrefix("v")
             val isUpdateAvailable = latestTagClean.isNotEmpty() && latestTagClean != currentVersion
             callback(UpdateInfo(isUpdateAvailable, tag, notes, htmlUrl))
@@ -195,17 +187,15 @@ private suspend fun checkForUpdates(callback: (UpdateInfo) -> Unit) {
     }
 }
 
-private fun parseVersionCode(tag: String): Int = 0 // unused, kept for reference
-
 @Composable
 private fun LinkRow(label: String, url: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    IconButton(onClick = onClick) {
-                        Icon(Icons.Filled.Link, contentDescription = "打开链接")
-                    }
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        IconButton(onClick = onClick) {
+            Icon(Icons.Filled.Link, contentDescription = "打开链接")
         }
+    }
 }

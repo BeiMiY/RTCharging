@@ -26,7 +26,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,14 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.beitmiy.rtcharging.cloudsession.CloudLog
 import com.beitmiy.rtcharging.cloudsession.CloudPhase
-import com.beitmiy.rtcharging.prefs.Preferences
 import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
 
 @Composable
 fun SettingsScreen(vm: RTChargingViewModel) {
-    val prefs by vm.prefs.collectAsState()
     val cloud by vm.cloudSession.collectAsState()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -171,103 +167,7 @@ fun SettingsScreen(vm: RTChargingViewModel) {
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("演示模式", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("启用模拟器", modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = prefs.demoMode,
-                            onCheckedChange = { vm.setDemoMode(it) },
-                        )
-                    }
-                    Text("演示模式使用模拟充电器数据，不连接真实设备", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("电费估算", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("货币代码", style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedTextField(
-                            value = prefs.energyCurrencyCode,
-                            onValueChange = { code ->
-                                vm.setPrefs(prefs.copy(energyCurrencyCode = code.uppercase().take(3)))
-                            },
-                            singleLine = true,
-                            modifier = Modifier.width(100.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("每度电价格", style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedTextField(
-                            value = prefs.energyPricePerKWh.takeIf { it > 0 }?.toString() ?: "",
-                            onValueChange = { text ->
-                                val parsed = text.toDoubleOrNull()
-                                if (parsed != null) {
-                                    vm.setPrefs(prefs.copy(energyPricePerKWh = parsed))
-                                }
-                            },
-                            singleLine = true,
-                            modifier = Modifier.width(120.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text("/ kWh", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text("输入 0 可关闭电费估算", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("显示", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("隐藏空闲端口", modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = prefs.hideIdlePorts,
-                            onCheckedChange = { vm.setPrefs(prefs.copy(hideIdlePorts = it)) },
-                        )
-                    }
-                    HorizontalDivider()
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("只显示图标", modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = prefs.showIconOnly,
-                            onCheckedChange = { vm.setPrefs(prefs.copy(showIconOnly = it)) },
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("连接日志", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { CloudLog.clear() }) { Text("清空") }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    val logText = CloudLog.getLog()
-                    if (logText.isBlank()) {
-                        Text("暂无日志", style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        Text(logText.trim(), style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
+            AboutSection()
         }
 
     }

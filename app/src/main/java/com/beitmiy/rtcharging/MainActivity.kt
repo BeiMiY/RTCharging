@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ElectricalServices
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +39,6 @@ import com.beitmiy.rtcharging.ui.screen.DashboardScreen
 import com.beitmiy.rtcharging.ui.screen.DevicesScreen
 import com.beitmiy.rtcharging.ui.screen.EnergyScreen
 import com.beitmiy.rtcharging.ui.screen.SettingsScreen
-import com.beitmiy.rtcharging.ui.screen.AboutScreen
 import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
 
 class MainActivity : ComponentActivity() {
@@ -88,9 +86,6 @@ fun RTChargingApp(vm: RTChargingViewModel) {
                     MiuixNavItem(Icons.Filled.Settings, "设置", currentRoute == "settings") {
                         navController.navigate("settings") { popUpTo("dashboard") { inclusive = false } }
                     }
-                    MiuixNavItem(Icons.Filled.Info, "关于", currentRoute == "about") {
-                        navController.navigate("about") { popUpTo("dashboard") { inclusive = false } }
-                }
             }
         },
     ) { padding ->
@@ -103,7 +98,6 @@ fun RTChargingApp(vm: RTChargingViewModel) {
                 composable("energy") { EnergyScreen(vm) }
                 composable("devices") { DevicesScreen(vm) }
                 composable("settings") { SettingsScreen(vm) }
-                composable("about") { AboutScreen(vm) }
             }
         }
     }
