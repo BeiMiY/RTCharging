@@ -1,6 +1,7 @@
 package com.beitmiy.rtcharging.ui.screen
 
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -609,32 +610,26 @@ private fun EnergyTrendCard(
             }
             if (isSession) {
                 Spacer(Modifier.height(8.dp))
-                // 端口选择：两行布局（参照原型稿）——第一行 总输出+C 口，第二行 A 口对齐到对应 C 口下方
+                // 端口选择：两行网格（参照原型稿）——第一行 总输出+C 口，第二行 A 口对齐到 C 口正下方
                 val cPorts = r.ports.filter { it.startsWith("C") }
                 val aPorts = r.ports.filter { !it.startsWith("C") }
-                @Composable fun PortChip(slot: Int?, title: String) {
-                    FilterChip(
-                        selected = selectedPort == slot,
-                        onClick = { selectedPort = slot; selectedAt = null },
-                        label = { Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
-                    )
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { PortChip(null, "总输出") }
+                val onSelectPort: (Int?) -> Unit = { slot -> selectedPort = slot; selectedAt = null }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PortChipCell(Modifier.weight(1f), null, "总输出", selectedPort, onSelectPort)
                     cPorts.forEach { label ->
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { PortChip(portSlot(label), label) }
+                        PortChipCell(Modifier.weight(1f), portSlot(label), label, selectedPort, onSelectPort)
                     }
                 }
                 if (aPorts.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // 前导空位：总输出 + 已在第一行的 C 口
-                        repeat(1 + cPorts.size) { Spacer(Modifier.weight(1f)) }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // 前导仅跳过“总输出”一列，使 A1 对齐到 C1 正下方、A2 对齐到 C2 正下方
+                        Spacer(Modifier.weight(1f))
                         aPorts.forEach { label ->
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { PortChip(portSlot(label), label) }
+                            PortChipCell(Modifier.weight(1f), portSlot(label), label, selectedPort, onSelectPort)
                         }
-                        // 尾部空位保持网格宽度一致
-                        repeat(cPorts.size - aPorts.size) { Spacer(Modifier.weight(1f)) }
+                        // 尾部空位补齐到第一行的列数
+                        repeat((cPorts.size - aPorts.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -695,6 +690,39 @@ private fun EnergyTrendCard(
                     }
                 }
             }
+        }
+    }
+}
+
+/** 端口选择小芯片：自适应宽度（内缩 10dp），保证窄列内文字完整显示。 */
+@Composable
+private fun PortChipCell(
+    modifier: Modifier,
+    slot: Int?,
+    title: String,
+    selectedPort: Int?,
+    onSelect: (Int?) -> Unit,
+) {
+    val selected = selectedPort == slot
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            border = BorderStroke(
+                1.dp,
+                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+            ),
+            onClick = { onSelect(slot) },
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
         }
     }
 }
