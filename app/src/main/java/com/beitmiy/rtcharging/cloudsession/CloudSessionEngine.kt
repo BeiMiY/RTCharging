@@ -48,10 +48,12 @@ data class CloudPortState(
     val deviceBrand: Int? = null,
 )
 
-/** 云端功率历史点：时间戳 + 总功率（V×I），用于图表 X 轴真实时间定位。 */
+/** 云端功率历史点：时间戳 + 总功率（V×I）+ 六口电压/电流，用于图表 X 轴真实时间定位与分口曲线。 */
 data class CloudHistoryPoint(
     val t: Long,
     val total: Double,
+    val perPortV: DoubleArray = DoubleArray(6),
+    val perPortI: DoubleArray = DoubleArray(6),
 )
 
 /** The immutable snapshot published to the UI. */
@@ -371,7 +373,7 @@ class CloudSessionEngine(
         energyService.record(now.toEpochMilli(), totalPower, perPortWatts, mock = false)
         // Update history：仅保留最近十分钟（与 Windows 版口径一致）
         val nowMs = now.toEpochMilli()
-        history.addLast(CloudHistoryPoint(nowMs, totalPower))
+        history.addLast(CloudHistoryPoint(nowMs, totalPower, perPortV.copyOf(), perPortI.copyOf()))
         val cutoff = nowMs - HISTORY_WINDOW_MS
         while (history.isNotEmpty() && history.first().t < cutoff) history.removeFirst()
         while (history.size > HISTORY_LIMIT) history.removeFirst()

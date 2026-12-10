@@ -531,12 +531,16 @@ private fun EnergyTrendCard(
     var selectedAt by remember { mutableStateOf<Long?>(null) }
 
     val isSession = range == EnergyRange.SESSION
-    val liveHistory = if (snapshot.phase == Phase.POLLING) snapshot.history else emptyList()
-    val cloudHistory = if (cloud.phase == com.beitmiy.rtcharging.cloudsession.CloudPhase.MONITORING) cloud.history else emptyList()
-    val history: List<Pair<Long, Double>> = buildList {
-        liveHistory.forEach { add(it.t to it.total) }
-        cloudHistory.forEach { add(it.t to it.total) }
-    }.sortedBy { it.first }
+    // 统一图表采样：BLE 与云端历史均含分口 V/I，按时间排序
+    val liveHistory: List<LiveSample> = buildList {
+        if (snapshot.phase == Phase.POLLING) {
+            snapshot.history.forEach { add(LiveSample(it.t, it.total, it.perPortVoltage, it.perPortCurrent)) }
+        }
+        if (cloud.phase == com.beitmiy.rtcharging.cloudsession.CloudPhase.MONITORING) {
+            cloud.history.forEach { add(LiveSample(it.t, it.total, it.perPortV, it.perPortI)) }
+        }
+    }.sortedBy { it.t }
+    val history: List<Pair<Long, Double>> = liveHistory.map { it.t to it.total }
 
     EnergyCard {
         Column(Modifier.padding(16.dp)) {
@@ -743,10 +747,19 @@ private fun ChartEmpty(text: String) {
 
 // ---- 实时功率轨迹（session） --------------------------------------------------------
 
+private data class LiveSample(
+    val t: Long,
+    val total: Double,
+    val perPortV: DoubleArray,
+    val perPortI: DoubleArray,
+) {
+    val perPortPower: DoubleArray get() = DoubleArray(perPortV.size) { perPortV[it] * perPortI[it] }
+}
+
 @Composable
 private fun LivePowerChart(
     history: List<Pair<Long, Double>>,
-    samples: List<HistorySample>,
+    samples: List<LiveSample>,
     ports: List<String>,
     metric: String,
     selectedPort: Int?,
@@ -827,15 +840,15 @@ private fun LivePowerChart(
             if (selectedPort == null && samples.isNotEmpty()) {
                 ports.forEachIndexed { idx, _ ->
                     val slot = portSlot(ports[idx])
-                    val hasData = samples.any { it.perPortVoltage.size > slot && it.perPortCurrent.size > slot }
+                    val hasData = samples.any { it.perPortV.size > slot && it.perPortI.size > slot }
                     if (!hasData) return@forEachIndexed
                     val p = Path()
                     var started = false
                     samples.forEach { s ->
-                        if (s.perPortVoltage.size > slot && s.perPortCurrent.size > slot) {
+                        if (s.perPortV.size > slot && s.perPortI.size > slot) {
                             val x = xOf(s.t)
-                            val v = if (metric == "power") s.perPortVoltage[slot] * s.perPortCurrent[slot]
-                            else if (metric == "voltage") s.perPortVoltage[slot] else s.perPortCurrent[slot]
+                            val v = if (metric == "power") s.perPortV[slot] * s.perPortI[slot]
+                            else if (metric == "voltage") s.perPortV[slot] else s.perPortI[slot]
                             val y = yOf(v)
                             if (!started) { p.moveTo(x, y); started = true } else p.lineTo(x, y)
                         }
@@ -848,9 +861,9 @@ private fun LivePowerChart(
                 val p = Path()
                 var started = false
                 samples.forEach { s ->
-                    if (s.perPortVoltage.size > slot && s.perPortCurrent.size > slot) {
-                        val v = if (metric == "power") s.perPortVoltage[slot] * s.perPortCurrent[slot]
-                        else if (metric == "voltage") s.perPortVoltage[slot] else s.perPortCurrent[slot]
+                    if (s.perPortV.size > slot && s.perPortI.size > slot) {
+                        val v = if (metric == "power") s.perPortV[slot] * s.perPortI[slot]
+                        else if (metric == "voltage") s.perPortV[slot] else s.perPortI[slot]
                         val x = xOf(s.t); val y = yOf(v)
                         if (!started) { p.moveTo(x, y); started = true } else p.lineTo(x, y)
                     }
@@ -1303,17 +1316,17 @@ private fun metricAxisLabel(metric: String, value: Double): String = if (metric 
 }
 
 /** 采样指标值：功率 = V×I，电压/电流取分口数据。 */
-private fun sampleMetricValue(s: HistorySample, samples: List<HistorySample>, metric: String, slot: Int): Double = when (metric) {
-    "power" -> if (slot < s.perPortVoltage.size && slot < s.perPortCurrent.size) s.perPortVoltage[slot] * s.perPortCurrent[slot] else s.perPort.getOrNull(slot) ?: 0.0
-    "voltage" -> s.perPortVoltage.getOrNull(slot) ?: 0.0
-    "current" -> s.perPortCurrent.getOrNull(slot) ?: 0.0
+private fun sampleMetricValue(s: LiveSample, samples: List<LiveSample>, metric: String, slot: Int): Double = when (metric) {
+    "power" -> if (slot < s.perPortV.size && slot < s.perPortI.size) s.perPortV[slot] * s.perPortI[slot] else s.perPortPower.getOrNull(slot) ?: 0.0
+    "voltage" -> s.perPortV.getOrNull(slot) ?: 0.0
+    "current" -> s.perPortI.getOrNull(slot) ?: 0.0
     else -> 0.0
 }
 
-private fun observedPeakFor(history: List<Pair<Long, Double>>, samples: List<HistorySample>, metric: String): Double = when (metric) {
+private fun observedPeakFor(history: List<Pair<Long, Double>>, samples: List<LiveSample>, metric: String): Double = when (metric) {
     "power" -> history.maxOfOrNull { it.second } ?: 0.0
     else -> {
-        val arr = if (metric == "voltage") samples.map { it.perPortVoltage } else samples.map { it.perPortCurrent }
+        val arr = if (metric == "voltage") samples.map { it.perPortV } else samples.map { it.perPortI }
         arr.maxOfOrNull { a -> a.maxOrNull() ?: 0.0 } ?: 0.0
     }
 }
