@@ -412,11 +412,11 @@ private fun InsightGrid(baseColor: Color, r: EnergyReport, slots: List<Int>, pre
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             InsightCell(Modifier.weight(1f), Icons.Filled.Bolt, "主力端口", dominant)
-            InsightCell(Modifier.weight(1f), Icons.Filled.Bolt, "最高负载", "%.1f W".format(r.summary.peakWatts))
+            InsightCell(Modifier.weight(1f).padding(start = 16.dp), Icons.Filled.Bolt, "最高负载", "%.1f W".format(r.summary.peakWatts))
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             InsightCell(Modifier.weight(1f), Icons.Filled.AccessTime, "每段平均", perSession)
-            InsightCell(Modifier.weight(1f).clickable(onClick = onRate), Icons.Filled.Payments, "估算电费", cost)
+            InsightCell(Modifier.weight(1f).padding(start = 16.dp).clickable(onClick = onRate), Icons.Filled.Payments, "估算电费", cost)
         }
     }
 }
