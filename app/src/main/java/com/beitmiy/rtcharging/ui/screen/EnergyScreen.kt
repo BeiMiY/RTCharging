@@ -609,18 +609,32 @@ private fun EnergyTrendCard(
             }
             if (isSession) {
                 Spacer(Modifier.height(8.dp))
-                // 端口选择：横向滚动 Chip 行，避免 7 个选项挤压换行
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val items: List<Pair<Int?, String>> = listOf(null to "总输出") + r.ports.map { portSlot(it) to it }
-                    items.forEach { (slot, title) ->
-                        FilterChip(
-                            selected = selectedPort == slot,
-                            onClick = { selectedPort = slot; selectedAt = null },
-                            label = { Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
-                        )
+                // 端口选择：两行布局（参照原型稿）——第一行 总输出+C 口，第二行 A 口对齐到对应 C 口下方
+                val cPorts = r.ports.filter { it.startsWith("C") }
+                val aPorts = r.ports.filter { !it.startsWith("C") }
+                @Composable fun PortChip(slot: Int?, title: String) {
+                    FilterChip(
+                        selected = selectedPort == slot,
+                        onClick = { selectedPort = slot; selectedAt = null },
+                        label = { Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { PortChip(null, "总输出") }
+                    cPorts.forEach { label ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { PortChip(portSlot(label), label) }
+                    }
+                }
+                if (aPorts.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // 前导空位：总输出 + 已在第一行的 C 口
+                        repeat(1 + cPorts.size) { Spacer(Modifier.weight(1f)) }
+                        aPorts.forEach { label ->
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { PortChip(portSlot(label), label) }
+                        }
+                        // 尾部空位保持网格宽度一致
+                        repeat(cPorts.size - aPorts.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
