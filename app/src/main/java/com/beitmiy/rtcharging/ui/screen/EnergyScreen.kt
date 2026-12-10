@@ -412,23 +412,19 @@ private fun InsightGrid(baseColor: Color, r: EnergyReport, slots: List<Int>, pre
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             InsightCell(Modifier.weight(1f), Icons.Filled.Bolt, "主力端口", dominant)
-            InsightCell(Modifier.weight(1f), Icons.Filled.Bolt, "最高负载", "%.1f W".format(r.summary.peakWatts), alignEnd = true)
+            InsightCell(Modifier.weight(1f), Icons.Filled.Bolt, "最高负载", "%.1f W".format(r.summary.peakWatts))
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             InsightCell(Modifier.weight(1f), Icons.Filled.AccessTime, "每段平均", perSession)
-            InsightCell(Modifier.weight(1f).clickable(onClick = onRate), Icons.Filled.Payments, "估算电费", cost, alignEnd = true)
+            InsightCell(Modifier.weight(1f).clickable(onClick = onRate), Icons.Filled.Payments, "估算电费", cost)
         }
     }
 }
 
-/** 2×2 网格单元：等宽列，左列靠左、右列靠右，两侧留白对称。 */
+/** 2×2 网格单元：等宽列、左对齐、图标与文字间距统一，保证两列图标落在同一条竖线上。 */
 @Composable
-private fun InsightCell(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, alignEnd: Boolean = false) {
-    Row(
-        modifier = modifier.padding(horizontal = 4.dp),
-        horizontalArrangement = if (alignEnd) Arrangement.End else Arrangement.Start,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun InsightCell(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+    Row(modifier = modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(
             icon,
             contentDescription = null,
