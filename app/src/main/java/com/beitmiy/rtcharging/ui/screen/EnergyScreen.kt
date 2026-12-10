@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -882,7 +883,9 @@ private fun LivePowerChart(
                         if (!started) { p.moveTo(x, y); started = true } else p.lineTo(x, y)
                     }
                 }
-                drawPath(p, portColor(baseColor, slot), style = Stroke(width = 1.8.dp.toPx()))
+                // 所选端口当前未输出时，曲线改为灰色
+                val lineColor = if (inactiveLabel != null) axisLabelColor.copy(alpha = 0.45f) else portColor(baseColor, slot)
+                drawPath(p, lineColor, style = Stroke(width = 1.8.dp.toPx()))
             }
             if (metric == "power" && selectedPort == null) {
                 val p = Path()
@@ -914,12 +917,12 @@ private fun LivePowerChart(
             }
         }
         if (inactiveLabel != null) {
-            // 所选端口未输出提示
+            // 所选端口未输出提示：放在坐标轴绘图区正中
             Surface(
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
+                modifier = Modifier.align(Alignment.Center).offset(x = 17.dp, y = (-8).dp),
             ) {
                 Text(
                     "$inactiveLabel 当前未输出",
