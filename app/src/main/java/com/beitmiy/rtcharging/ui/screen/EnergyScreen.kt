@@ -640,6 +640,18 @@ private fun EnergyTrendCard(
             Spacer(Modifier.height(12.dp))
             // 图表
             if (isSession) {
+                // 所选端口当前是否在输出
+                val selectedLabel = selectedPort?.let { s -> r.ports.firstOrNull { portSlot(it) == s } }
+                val selectedInactive = if (selectedLabel != null) {
+                    val blePort = snapshot.telemetry?.ports?.firstOrNull { it.port == selectedLabel }
+                    val cloudPort = cloud.telemetry.firstOrNull { it.port == selectedLabel }
+                    val active = when {
+                        blePort != null -> blePort.statusCode != 0 && (blePort.voltage > 0 || blePort.current > 0)
+                        cloudPort != null -> cloudPort.statusCode != 0 && (cloudPort.voltage > 0 || cloudPort.current > 0)
+                        else -> false
+                    }
+                    !active
+                } else false
                 if (history.size > 1) {
                     LivePowerChart(
                         history = history,
@@ -647,6 +659,7 @@ private fun EnergyTrendCard(
                         ports = r.ports,
                         metric = sessionMetric,
                         selectedPort = selectedPort,
+                        inactiveLabel = if (selectedInactive) selectedLabel else null,
                         axisMaximum = effectiveChartMax(chartPrefValue(prefs, r.product, sessionMetric), sessionMetric, observedPeakFor(history, liveHistory, sessionMetric)),
                         selectedAt = selectedAt,
                         onSelect = { selectedAt = it },
@@ -763,6 +776,7 @@ private fun LivePowerChart(
     ports: List<String>,
     metric: String,
     selectedPort: Int?,
+    inactiveLabel: String? = null,
     axisMaximum: Double,
     selectedAt: Long?,
     onSelect: (Long?) -> Unit,
@@ -826,8 +840,8 @@ private fun LivePowerChart(
                 drawText(textMeasurer, label, topLeft = Offset((plotX - measured.size.width - 4.dp.toPx()).coerceAtLeast(0f), y - measured.size.height / 2f), style = yLabelStyle)
             }
             // 曲线
-            if (metric == "power") {
-                // 总输出渐变面积
+            if (metric == "power" && selectedPort == null) {
+                // 总输出渐变面积（仅看总输出时绘制；选中单口时不显示，避免混淆）
                 val fill = Path()
                 history.forEachIndexed { i, (t, v) ->
                     val x = xOf(t); val y = yOf(v)
@@ -870,7 +884,7 @@ private fun LivePowerChart(
                 }
                 drawPath(p, portColor(baseColor, slot), style = Stroke(width = 1.8.dp.toPx()))
             }
-            if (metric == "power") {
+            if (metric == "power" && selectedPort == null) {
                 val p = Path()
                 history.forEachIndexed { i, (t, v) ->
                     val x = xOf(t); val y = yOf(v)
@@ -897,6 +911,22 @@ private fun LivePowerChart(
                 val measured = textMeasurer.measure(label, xLabelStyle)
                 val textX = (x - measured.size.width / 2f).coerceIn(plotX, plotX + plotW - measured.size.width)
                 drawText(textMeasurer, label, topLeft = Offset(textX, base + 4.dp.toPx()), style = xLabelStyle)
+            }
+        }
+        if (inactiveLabel != null) {
+            // 所选端口未输出提示
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
+            ) {
+                Text(
+                    "$inactiveLabel 当前未输出",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
             }
         }
     }
