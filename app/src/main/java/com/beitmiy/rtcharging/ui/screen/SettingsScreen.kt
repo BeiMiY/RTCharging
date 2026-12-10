@@ -92,7 +92,20 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { vm.disconnectCloud() }, modifier = Modifier.weight(1f)) { Text("断开连接") }
+                            val connected = cloud.phase == CloudPhase.MONITORING ||
+                                cloud.phase == CloudPhase.CONNECTING ||
+                                cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY ||
+                                cloud.phase == CloudPhase.RECONNECTING
+                            if (connected) {
+                                Button(onClick = { vm.disconnectCloud() }, modifier = Modifier.weight(1f)) { Text("断开连接") }
+                            } else {
+                                val target = selected ?: cloud.devices.firstOrNull()
+                                Button(
+                                    onClick = { target?.let { vm.connectCloudDevice(it) } },
+                                    enabled = target != null,
+                                    modifier = Modifier.weight(1f),
+                                ) { Text("连接设备") }
+                            }
                             OutlinedButton(onClick = { vm.logout() }, modifier = Modifier.weight(1f)) { Text("退出账号") }
                         }
                     } else {
