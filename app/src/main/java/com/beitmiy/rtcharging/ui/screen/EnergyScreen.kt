@@ -694,7 +694,9 @@ private fun EnergyTrendCard(
     }
 }
 
-/** 端口选择小芯片：自适应宽度（内缩 10dp），保证窄列内文字完整显示。 */
+/**
+ * 端口选择小芯片：撑满所在网格列（所有芯片与"总输出"同宽同高），文字居中。
+ */
 @Composable
 private fun PortChipCell(
     modifier: Modifier,
@@ -706,6 +708,7 @@ private fun PortChipCell(
     val selected = selectedPort == slot
     Box(modifier, contentAlignment = Alignment.Center) {
         Surface(
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(50),
             color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
@@ -720,8 +723,9 @@ private fun PortChipCell(
                 style = MaterialTheme.typography.labelSmall,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 maxLines = 1,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
             )
         }
     }
