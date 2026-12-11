@@ -1,5 +1,10 @@
 package com.beitmiy.rtcharging.ui.screen
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +40,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -44,7 +51,12 @@ import com.beitmiy.rtcharging.ui.viewmodel.RTChargingViewModel
 
 @Composable
 fun SettingsScreen(vm: RTChargingViewModel) {
+    val prefs by vm.prefs.collectAsState()
     val cloud by vm.cloudSession.collectAsState()
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) vm.setNotificationEnabled(true) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -175,6 +187,36 @@ fun SettingsScreen(vm: RTChargingViewModel) {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("通知", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("通知栏显示实时端口功率", modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = prefs.notificationEnabled,
+                            onCheckedChange = { checked ->
+                                if (!checked) {
+                                    vm.setNotificationEnabled(false)
+                                } else if (Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    vm.setNotificationEnabled(true)
+                                }
+                            },
+                        )
+                    }
+                    Text(
+                        "开启后，通知栏常驻显示总功率与各端口实时功率；桌面长按添加「RTCharging」小组件可固定查看。",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }

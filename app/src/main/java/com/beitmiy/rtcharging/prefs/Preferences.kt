@@ -38,6 +38,7 @@ data class Preferences(
     var a2345CurrentChartMaximum: Int = 0,
     var energyCurrencyCode: String = "CNY",
     var energyPricePerKWh: Double = 0.0,
+    var notificationEnabled: Boolean = false,
     var portNicknames: List<String> = List(6) { "" },
 ) {
     companion object {
@@ -117,6 +118,7 @@ data class Preferences(
         o.put("a2345CurrentChartMaximum", a2345CurrentChartMaximum)
         o.put("energyCurrencyCode", energyCurrencyCode)
         o.put("energyPricePerKWh", energyPricePerKWh)
+        o.put("notificationEnabled", notificationEnabled)
         o.put("portNicknames", org.json.JSONArray(portNicknames))
         return o
     }
@@ -150,6 +152,7 @@ fun JSONObject.toPreferences(): Preferences = Preferences(
     a2345CurrentChartMaximum = optInt("a2345CurrentChartMaximum", 0),
     energyCurrencyCode = optString("energyCurrencyCode", "CNY"),
     energyPricePerKWh = optDouble("energyPricePerKWh", 0.0),
+    notificationEnabled = optBoolean("notificationEnabled", false),
     portNicknames = (optJSONArray("portNicknames")?.let { arr ->
         (0 until arr.length()).map { arr.optString(it) }
     } ?: List(6) { "" }),

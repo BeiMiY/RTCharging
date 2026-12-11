@@ -17,6 +17,9 @@ import com.beitmiy.rtcharging.prefs.Preferences
 import com.beitmiy.rtcharging.session.DeviceInfo
 import com.beitmiy.rtcharging.session.SessionManager
 import com.beitmiy.rtcharging.session.SessionSnapshot
+import com.beitmiy.rtcharging.widget.PowerNotifier
+import com.beitmiy.rtcharging.widget.WidgetPort
+import com.beitmiy.rtcharging.widget.WidgetPublisher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,6 +67,7 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _energySummary.value = energyService.summary()
                 _report.value?.let { energyService.report(it.range).let { _report.value = it } }
+                publishWidgetState()
             }
         }
         viewModelScope.launch {
@@ -77,10 +81,64 @@ class RTChargingViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _energySummary.value = energyService.summary()
                 _report.value?.let { energyService.report(it.range).let { _report.value = it } }
+                publishWidgetState()
             }
         }
         // Try restore stored credentials
         cloudEngine.tryRestore()
+        // 启动时先用已有快照刷新一次小组件 / 通知，避免显示昨日数据时间戳
+        publishWidgetState(force = true)
+    }
+
+    /** 把当前端口功率快照发布到桌面小组件 / 通知栏（限频）。 */
+    private fun publishWidgetState(force: Boolean = false) {
+        val session = sessionManager.snapshot.value
+        val cloud = cloudEngine.snapshot.value
+        val blePorts = session.telemetry?.ports
+        val cloudPorts = cloud.telemetry
+        val connected = session.phase == com.beitmiy.rtcharging.session.Phase.POLLING ||
+            cloud.phase == CloudPhase.MONITORING
+        val model = when {
+            session.phase == com.beitmiy.rtcharging.session.Phase.POLLING -> "A2687"
+            cloud.phase == CloudPhase.MONITORING ||
+                cloud.phase == CloudPhase.WAITING_FOR_TELEMETRY ||
+                cloud.phase == CloudPhase.CONNECTING ||
+                cloud.phase == CloudPhase.RECONNECTING -> "A2345"
+            else -> "A2687"
+        }
+        val ports: List<WidgetPort> = when {
+            !blePorts.isNullOrEmpty() -> blePorts.map {
+                WidgetPort(it.port, it.power, it.statusCode != 0 && (it.voltage > 0 || it.current > 0))
+            }
+            cloudPorts.isNotEmpty() -> cloudPorts.map {
+                WidgetPort(it.port, it.power, it.statusCode != 0 && (it.voltage > 0 || it.current > 0))
+            }
+            else -> emptyList()
+        }
+        val total = when {
+            !blePorts.isNullOrEmpty() -> blePorts.filter { it.statusCode != 0 }.sumOf { it.power }
+            cloudPorts.isNotEmpty() -> cloud.totalPower
+            else -> 0.0
+        }
+        WidgetPublisher.publish(
+            getApplication(),
+            model,
+            total,
+            ports,
+            connected,
+            _prefs.value.notificationEnabled,
+            force = force,
+        )
+    }
+
+    /** 开关通知栏实时功率。 */
+    fun setNotificationEnabled(enabled: Boolean) {
+        setPrefs(_prefs.value.copy(notificationEnabled = enabled))
+        if (enabled) {
+            publishWidgetState(force = true)
+        } else {
+            PowerNotifier.cancel(getApplication())
+        }
     }
 
     // BLE session

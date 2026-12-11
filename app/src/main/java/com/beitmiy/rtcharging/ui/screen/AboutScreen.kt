@@ -74,7 +74,7 @@ fun AboutSection() {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("当前版本: ", style = MaterialTheme.typography.bodyMedium)
-                    Text("0.11.15 (versionCode 98)", fontWeight = FontWeight.Bold)
+                    Text("0.12.0 (versionCode 99)", fontWeight = FontWeight.Bold)
                 }
                 Text("支持 A2687 (160W BLE) + A2345 (250W 云端)", style = MaterialTheme.typography.bodySmall)
             }
@@ -177,7 +177,7 @@ private suspend fun checkForUpdates(callback: (UpdateInfo) -> Unit) {
             val tag = json.optString("tag_name", "")
             val notes = json.optString("body", "")
             val htmlUrl = json.optString("html_url", "")
-            val currentVersion = "0.11.15"
+            val currentVersion = "0.12.0"
             val latestTagClean = tag.removePrefix("v")
             val isUpdateAvailable = latestTagClean.isNotEmpty() && latestTagClean != currentVersion
             callback(UpdateInfo(isUpdateAvailable, tag, notes, htmlUrl))

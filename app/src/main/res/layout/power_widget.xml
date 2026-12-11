@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/widget_model"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="RTCharging"
+            android:textColor="#1C1C1E"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="未连接"
+            android:textColor="#8E8E93"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="4dp">
+
+        <TextView
+            android:id="@+id/widget_total"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0.00"
+            android:textColor="#1C1C1E"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=" W"
+            android:textColor="#8E8E93"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="6dp">
+
+        <LinearLayout style="@style/WidgetPortCell">
+            <TextView android:id="@+id/p1_name" style="@style/WidgetPortName" android:text="C1" />
+            <TextView android:id="@+id/p1_value" style="@style/WidgetPortValue" android:text="—" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetPortCell">
+            <TextView android:id="@+id/p2_name" style="@style/WidgetPortName" android:text="C2" />
+            <TextView android:id="@+id/p2_value" style="@style/WidgetPortValue" android:text="—" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetPortCell">
+            <TextView android:id="@+id/p3_name" style="@style/WidgetPortName" android:text="C3" />
+            <TextView android:id="@+id/p3_value" style="@style/WidgetPortValue" android:text="—" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="4dp">
+
+        <LinearLayout style="@style/WidgetPortCell">
+            <TextView android:id="@+id/p4_name" style="@style/WidgetPortName" android:text="C4" />
+            <TextView android:id="@+id/p4_value" style="@style/WidgetPortValue" android:text="—" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetPortCell">
+            <TextView android:id="@+id/p5_name" style="@style/WidgetPortName" android:text="A1" />
+            <TextView android:id="@+id/p5_value" style="@style/WidgetPortValue" android:text="—" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetPortCell">
+            <TextView android:id="@+id/p6_name" style="@style/WidgetPortName" android:text="A2" />
+            <TextView android:id="@+id/p6_value" style="@style/WidgetPortValue" android:text="—" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
